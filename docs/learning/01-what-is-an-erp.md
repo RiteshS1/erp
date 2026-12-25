@@ -39,12 +39,12 @@ Distributor phones in ─▶ Sales creates SO (draft)
 A marketplace order follows the same path, except that it arrives through a **webhook**
 (`POST /api/channels/AMZ/orders`) and is confirmed automatically.
 
-### Procure-to-Pay (buying), schema done, screens in the next phase
+### Procure-to-Pay (buying)
 
 ```
 Stock below reorder point ─▶ Purchasing raises PO ─▶ (≥ ₹1 lakh) Finance approves
    ─▶ Supplier delivers ─▶ Warehouse records GRN (batch + expiry) ─▶ stock +
-   ─▶ Supplier bill matched to PO and GRN ("3-way match") ─▶ payment
+   ─▶ (next phase) supplier bill matched to PO and GRN ("3-way match") ─▶ payment
 ```
 
 ### Inventory in between
