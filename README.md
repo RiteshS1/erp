@@ -15,8 +15,8 @@ learning project to show _how real ERP software is designed, tested and shipped_
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Sales**                   | One order queue for 6 channels · `draft → confirmed → packed → shipped → delivered` state machine · FEFO stock reservation with per-channel shelf-life rules · GST (CGST+SGST / IGST) · MRP guard |
 | **Marketplace integration** | `POST /api/channels/:code/orders`: API-key auth, zod validation, **idempotent** retries                                                                                                           |
-| **Inventory**               | Append-only stock ledger · batch & expiry tracking · reservations · inter-warehouse transfers with in-transit state · adjustments with reasons                                                    |
-| **Purchasing**              | Schema for POs with approval threshold and GRNs (screens next)                                                                                                                                    |
+| **Inventory**               | Append-only stock ledger · batch & expiry tracking · reservations · inter-warehouse transfers with in-transit state · adjustments with reasons · stock on hand with expiry warnings               |
+| **Purchasing**              | POs with ₹1 lakh approval threshold and separation of duties · reorder suggestions in whole cases · GRNs with batch/expiry, partial deliveries, over-receipt blocked                              |
 | **Platform**                | Role-based access (7 roles, separation of duties) · audit log · gap-free document numbers · dashboard KPIs in SQL                                                                                 |
 
 ## Learn from this repo

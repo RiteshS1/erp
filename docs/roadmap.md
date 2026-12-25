@@ -10,11 +10,11 @@ Schema, auth + RBAC, design system, app shell, dashboard, CI/CD, test pyramid.
 
 Multi-channel sales orders, FEFO reservations, shipping, idempotent marketplace webhook.
 
-## Phase 3 · Inventory & master data screens
+## ✅ Phase 3 · Inventory & master data screens
 
 Stock on hand by warehouse/batch, transfers UI, movement ledger, adjustments, product/warehouse/partner screens.
 
-## Phase 4 · Procure-to-pay
+## ✅ Phase 4 · Procure-to-pay
 
 PO creation from low-stock suggestions, approval threshold (₹1 lakh, finance approves), GRN with batch/expiry capture, partial receipts.
 

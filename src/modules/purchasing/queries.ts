@@ -1,0 +1,152 @@
+import "server-only";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db } from "@/db";
+import {
+  auditLogs,
+  batches,
+  goodsReceiptLines,
+  goodsReceipts,
+  products,
+  purchaseOrderLines,
+  purchaseOrders,
+  suppliers,
+  user,
+  warehouses,
+} from "@/db/schema";
+import { suggestReorderQty } from "./state";
+
+export async function listPurchaseOrders(status?: string) {
+  return db
+    .select({
+      id: purchaseOrders.id,
+      number: purchaseOrders.number,
+      status: purchaseOrders.status,
+      supplier: suppliers.name,
+      warehouse: warehouses.code,
+      grandTotal: purchaseOrders.grandTotal,
+      expectedDate: purchaseOrders.expectedDate,
+      createdAt: purchaseOrders.createdAt,
+    })
+    .from(purchaseOrders)
+    .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
+    .innerJoin(warehouses, eq(warehouses.id, purchaseOrders.warehouseId))
+    .where(status ? sql`${purchaseOrders.status} = ${status}` : undefined)
+    .orderBy(desc(purchaseOrders.createdAt))
+    .limit(200);
+}
+
+export async function getPurchaseOrder(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const creator = alias(user, "creator");
+  const approver = alias(user, "approver");
+  const [row] = await db
+    .select({
+      po: purchaseOrders,
+      supplier: suppliers.name,
+      supplierState: suppliers.stateCode,
+      supplierGstin: suppliers.gstin,
+      warehouse: warehouses.name,
+      warehouseState: warehouses.stateCode,
+      createdByName: creator.name,
+      approvedByName: approver.name,
+    })
+    .from(purchaseOrders)
+    .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
+    .innerJoin(warehouses, eq(warehouses.id, purchaseOrders.warehouseId))
+    .leftJoin(creator, eq(creator.id, purchaseOrders.createdBy))
+    .leftJoin(approver, eq(approver.id, purchaseOrders.approvedBy))
+    .where(eq(purchaseOrders.id, id));
+  if (!row) return null;
+
+  const lines = await db
+    .select({
+      line: purchaseOrderLines,
+      sku: products.sku,
+      name: products.name,
+      shelfLifeDays: products.shelfLifeDays,
+      isBatchTracked: products.isBatchTracked,
+    })
+    .from(purchaseOrderLines)
+    .innerJoin(products, eq(products.id, purchaseOrderLines.productId))
+    .where(eq(purchaseOrderLines.poId, id))
+    .orderBy(asc(products.sku));
+
+  const receipts = await db
+    .select({
+      grnId: goodsReceipts.id,
+      number: goodsReceipts.number,
+      at: goodsReceipts.receivedAt,
+      by: user.name,
+      sku: products.sku,
+      qty: goodsReceiptLines.qty,
+      batchNo: batches.batchNo,
+      expiry: batches.expiryDate,
+    })
+    .from(goodsReceipts)
+    .innerJoin(goodsReceiptLines, eq(goodsReceiptLines.grnId, goodsReceipts.id))
+    .innerJoin(products, eq(products.id, goodsReceiptLines.productId))
+    .leftJoin(batches, eq(batches.id, goodsReceiptLines.batchId))
+    .leftJoin(user, eq(user.id, goodsReceipts.receivedBy))
+    .where(eq(goodsReceipts.poId, id))
+    .orderBy(asc(goodsReceipts.receivedAt));
+
+  const history = await db
+    .select({ action: auditLogs.action, at: auditLogs.createdAt, actor: user.name, data: auditLogs.data })
+    .from(auditLogs)
+    .leftJoin(user, eq(user.id, auditLogs.actorId))
+    .where(and(eq(auditLogs.entityType, "purchase_order"), eq(auditLogs.entityId, id)))
+    .orderBy(asc(auditLogs.createdAt));
+
+  return { ...row, lines, receipts, history };
+}
+
+export async function getPoFormOptions() {
+  const [supplierRows, warehouseRows, productRows] = await Promise.all([
+    db
+      .select({ id: suppliers.id, code: suppliers.code, name: suppliers.name })
+      .from(suppliers)
+      .where(eq(suppliers.isActive, true))
+      .orderBy(asc(suppliers.name)),
+    db
+      .select({ id: warehouses.id, code: warehouses.code, name: warehouses.name })
+      .from(warehouses)
+      .where(sql`${warehouses.isActive} and ${warehouses.type} in ('central_dc', 'regional_dc')`)
+      .orderBy(asc(warehouses.code)),
+    db
+      .select({
+        id: products.id,
+        sku: products.sku,
+        name: products.name,
+        costPrice: products.costPrice,
+        unitsPerCase: products.unitsPerCase,
+      })
+      .from(products)
+      .where(eq(products.isActive, true))
+      .orderBy(asc(products.sku)),
+  ]);
+  return { suppliers: supplierRows, warehouses: warehouseRows, products: productRows };
+}
+
+/** Replenishment suggestions for one warehouse: low stock -> top up to 2x reorder point in whole cases. */
+export async function getReorderSuggestions(warehouseId: string) {
+  const rows = await db.execute<{
+    product_id: string;
+    available: number;
+    reorder_point: number;
+    units_per_case: number;
+  }>(sql`
+    select p.id as product_id, coalesce(sum(sl.on_hand - sl.reserved), 0)::int as available, p.reorder_point, p.units_per_case
+    from products p
+    left join stock_levels sl on sl.product_id = p.id and sl.warehouse_id = ${warehouseId}
+    where p.is_active
+    group by p.id
+    having coalesce(sum(sl.on_hand - sl.reserved), 0) < p.reorder_point
+  `);
+  return rows
+    .map((r) => ({
+      productId: r.product_id,
+      qty: suggestReorderQty(r.available, r.reorder_point, r.units_per_case),
+    }))
+    .filter((s) => s.qty > 0);
+}
