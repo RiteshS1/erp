@@ -1,26 +1,48 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * DESIGN TOKENS — the single source of truth for colour, radius and type.
+ * Components use semantic names (bg-surface, text-muted, border-line) instead of
+ * raw colours, so a re-brand or dark mode is a change HERE, not in 300 files.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-sunken: #f1f3f6;
+  --color-line: #e3e6eb;
+  --color-line-strong: #cdd2da;
+  --color-ink: #121722;
+  --color-muted: #5b6474;
+  --color-faint: #8a93a3;
+
+  --color-brand: #1f5eff;
+  --color-brand-ink: #1546c4;
+  --color-brand-soft: #e9efff;
+
+  --color-ok: #16794c;
+  --color-ok-soft: #e4f5ec;
+  --color-warn: #a15c00;
+  --color-warn-soft: #fff3df;
+  --color-bad: #c62a2a;
+  --color-bad-soft: #fde8e8;
+  --color-info: #4b5bd6;
+  --color-info-soft: #eceefd;
+
+  --color-sidebar: #0f1522;
+  --color-sidebar-ink: #c4cad6;
+  --color-sidebar-active: #1c2436;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-feature-settings: "tnum" 1; /* tabular numbers: columns of figures line up */
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
