@@ -187,16 +187,14 @@ export async function confirmSalesOrder(tx: Tx, orderId: string, actorId: string
       minDaysToExpiry: MIN_DAYS_TO_EXPIRY[channel.type],
       label: line.sku,
     });
-    await tx
-      .insert(salesOrderAllocations)
-      .values(
-        allocations.map((a) => ({
-          orderLineId: line.id,
-          warehouseId: order.warehouseId,
-          batchId: a.batchId,
-          qty: a.qty,
-        })),
-      );
+    await tx.insert(salesOrderAllocations).values(
+      allocations.map((a) => ({
+        orderLineId: line.id,
+        warehouseId: order.warehouseId,
+        batchId: a.batchId,
+        qty: a.qty,
+      })),
+    );
   }
   await setStatus(tx, orderId, nextStatus(order.status, "confirm")!, { confirmedAt: new Date() });
   await audit(tx, { actorId, action: "sales_order.confirm", entityType: "sales_order", entityId: orderId });
