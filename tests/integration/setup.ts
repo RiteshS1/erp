@@ -10,5 +10,5 @@ if (!process.env.DATABASE_URL?.includes("test")) {
 
 beforeAll(async () => {
   const { seed } = await import("@/db/seed");
-  await seed(); // every test file starts from the same known state
+  await seed({ history: false }); // every test file starts from the same known state
 });

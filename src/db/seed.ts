@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { getOrCreateBatch, moveStock } from "@/modules/inventory/service";
+import { seedHistory } from "./seed-history";
 import {
   CHANNELS,
   CUSTOMERS,
@@ -20,7 +21,7 @@ import {
   WAREHOUSES,
 } from "./seed-data";
 
-export async function seed() {
+export async function seed(opts: { history?: boolean } = {}) {
   if (process.env.NODE_ENV === "production" || /prod/i.test(process.env.DATABASE_URL ?? "")) {
     throw new Error("Refusing to seed what looks like a production database");
   }
@@ -120,7 +121,10 @@ export async function seed() {
     }
   });
 
-  return { users: USERS.length, products: products.length, warehouses: warehouses.length };
+  // Integration tests skip history for speed and predictable stock numbers.
+  const history = opts.history === false ? { orders: 0 } : await seedHistory();
+
+  return { users: USERS.length, products: products.length, warehouses: warehouses.length, ...history };
 }
 
 // Run directly (not when imported by tests).
