@@ -6,7 +6,10 @@ import { bigint, timestamp, uuid } from "drizzle-orm/pg-core";
  * v7 UUIDs are time-ordered, so B-tree indexes stay compact (random v4 UUIDs
  * scatter inserts across the whole index and bloat it at ERP data volumes).
  */
-export const id = () => uuid().primaryKey().default(sql`uuidv7()`);
+export const id = () =>
+  uuid()
+    .primaryKey()
+    .default(sql`uuidv7()`);
 
 /**
  * Money is stored as an integer number of MINOR units (paise for INR).

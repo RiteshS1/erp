@@ -55,7 +55,10 @@ export const products = pgTable(
   },
   (t) => [
     check("products_gst_rate_valid", sql`${t.gstRateBps} in (0, 500, 1200, 1800, 2800)`),
-    check("products_prices_non_negative", sql`${t.mrp} >= 0 and ${t.sellingPrice} >= 0 and ${t.costPrice} >= 0`),
+    check(
+      "products_prices_non_negative",
+      sql`${t.mrp} >= 0 and ${t.sellingPrice} >= 0 and ${t.costPrice} >= 0`,
+    ),
     check("products_selling_le_mrp", sql`${t.sellingPrice} <= ${t.mrp}`),
   ],
 );
