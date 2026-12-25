@@ -22,14 +22,16 @@ export function FilterBar({
         aria-label="Search"
       />
       {selects.map((s) => (
-        <Select key={s.name} name={s.name} defaultValue={s.value ?? ""} aria-label={s.label} className="w-52">
-          <option value="">{s.label}: all</option>
-          {s.options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
+        <div key={s.name} className="w-56">
+          <Select name={s.name} defaultValue={s.value ?? ""} aria-label={s.label}>
+            <option value="">{s.label}: all</option>
+            {s.options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </div>
       ))}
       {Object.entries(hidden).map(([k, v]) =>
         v ? <input key={k} type="hidden" name={k} value={v} /> : null,
