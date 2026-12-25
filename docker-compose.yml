@@ -1,0 +1,26 @@
+# Local development infrastructure.
+# Run `pnpm db:up` to start it. The app itself runs on your machine (pnpm dev),
+# only stateful services live in containers — this is the common "hybrid" setup.
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: erp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp
+      POSTGRES_DB: erp
+    ports:
+      - "5433:5432"
+    volumes:
+      - erp-pgdata:/var/lib/postgresql
+      # Creates the separate erp_test database used by integration + e2e tests.
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp -d erp"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  erp-pgdata:
