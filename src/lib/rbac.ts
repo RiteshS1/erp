@@ -28,7 +28,6 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const PERMISSIONS = [
   "dashboard:view",
   "master:view",
-  "master:edit",
   "inventory:view",
   "inventory:adjust",
   "inventory:transfer",
@@ -39,8 +38,8 @@ export const PERMISSIONS = [
   "purchasing:create",
   "purchasing:approve",
   "purchasing:receive",
-  "finance:view",
   "audit:view",
+  "company:manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -51,7 +50,6 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   ops_manager: new Set<Permission>([
     "dashboard:view",
     "master:view",
-    "master:edit",
     "inventory:view",
     "inventory:adjust",
     "inventory:transfer",
@@ -62,7 +60,6 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "purchasing:create",
     "purchasing:approve",
     "purchasing:receive",
-    "finance:view",
     "audit:view",
   ]),
   warehouse: new Set<Permission>([
@@ -97,7 +94,6 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "sales:view",
     "purchasing:view",
     "purchasing:approve",
-    "finance:view",
     "audit:view",
   ]),
   viewer: new Set<Permission>([
@@ -114,5 +110,20 @@ export function can(role: Role | null | undefined, permission: Permission): bool
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
 }
 
-/** Purchase orders at or above this value require approval by a second person. */
-export const PO_APPROVAL_THRESHOLD_MINOR = 1_00_000_00;
+/** Permissions in plain words, for the access table on the help page. */
+export const PERMISSION_LABEL: Record<Permission, string> = {
+  "dashboard:view": "See the Today screen",
+  "sales:view": "See sales orders",
+  "sales:create": "Create, confirm and cancel orders",
+  "sales:fulfil": "Pack, ship and deliver orders",
+  "inventory:view": "See stock and movements",
+  "inventory:transfer": "Move stock between warehouses",
+  "inventory:adjust": "Correct stock counts",
+  "purchasing:view": "See purchase orders",
+  "purchasing:create": "Raise purchase orders",
+  "purchasing:approve": "Approve large purchases",
+  "purchasing:receive": "Receive deliveries",
+  "master:view": "See products, customers and suppliers",
+  "audit:view": "See the audit log",
+  "company:manage": "Change company settings",
+};
