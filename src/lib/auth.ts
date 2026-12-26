@@ -31,6 +31,7 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
+      companyId: { type: "string", input: false, required: true },
       role: { type: "string", input: false, required: false, defaultValue: "viewer" },
       isActive: { type: "boolean", input: false, required: false, defaultValue: true },
     },

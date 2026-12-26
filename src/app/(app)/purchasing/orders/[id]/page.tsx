@@ -11,13 +11,14 @@ import { formatINR } from "@/lib/money";
 import { can } from "@/lib/rbac";
 import { getPurchaseOrder } from "@/modules/purchasing/queries";
 import { canPo, poActions } from "@/modules/purchasing/state";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentProfile, requirePagePermission } from "@/server/session";
 import { PoActions, ReceiveForm } from "./po-actions";
 
 export default async function PurchaseOrderPage({ params }: PageProps<"/purchasing/orders/[id]">) {
   const user = await requirePagePermission("purchasing:view");
+  const { terms, tracksExpiry } = await getCurrentProfile();
   const { id } = await params;
-  const data = await getPurchaseOrder(id);
+  const data = await getPurchaseOrder(user.companyId, id);
   if (!data) notFound();
   const { po, lines, receipts, history } = data;
 
@@ -94,6 +95,8 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
           {canReceive && (
             <ReceiveForm
               poId={po.id}
+              batchLabel={terms.batch}
+              tracksExpiry={tracksExpiry}
               lines={lines
                 .filter(({ line }) => line.qtyReceived < line.qtyOrdered)
                 .map(({ line, sku, name, shelfLifeDays, isBatchTracked }) => ({
@@ -117,8 +120,8 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
                       <Term id="grn" />
                     </Th>
                     <Th>SKU</Th>
-                    <Th>Batch</Th>
-                    <Th>Expiry</Th>
+                    <Th>{terms.batch}</Th>
+                    {tracksExpiry && <Th>Expiry</Th>}
                     <Th align="right">Qty</Th>
                     <Th>Received by</Th>
                   </tr>
@@ -129,7 +132,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
                       <Td className="code font-medium">{r.number}</Td>
                       <Td className="code">{r.sku}</Td>
                       <Td className="code">{r.batchNo ?? "None"}</Td>
-                      <Td className="whitespace-nowrap">{formatDate(r.expiry, "None")}</Td>
+                      {tracksExpiry && <Td className="whitespace-nowrap">{formatDate(r.expiry, "None")}</Td>}
                       <Td align="right">{formatQty(r.qty)}</Td>
                       <Td>{r.by}</Td>
                     </tr>

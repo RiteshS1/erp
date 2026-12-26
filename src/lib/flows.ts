@@ -11,7 +11,7 @@ export const SALES_FLOW: Flow = {
       status: "draft",
       label: "Draft",
       now: "Nothing is reserved yet.",
-      next: "Sales confirms the order, which reserves stock from the batch that expires first.",
+      next: "Sales confirms the order, which reserves the stock for this customer.",
     },
     {
       status: "confirmed",
@@ -42,12 +42,12 @@ export const PURCHASE_FLOW: Flow = {
       status: "draft",
       label: "Draft",
       now: "The supplier has not been committed to anything yet.",
-      next: "Purchasing submits it. Below ₹1,00,000 it is approved automatically.",
+      next: "Purchasing submits it. Below your company's approval limit it is approved automatically.",
     },
     {
       status: "pending_approval",
       label: "Approval",
-      now: "The value is ₹1,00,000 or more, so a second person has to agree.",
+      now: "The value is at or above the approval limit, so a second person has to agree.",
       next: "Finance or operations approves or rejects it. The buyer cannot approve their own order.",
     },
     {

@@ -20,7 +20,10 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
   const user = await requirePagePermission("purchasing:view");
   const sp = await searchParams;
   const status = STATUSES.find((s) => s === sp.status);
-  const [rows, counts] = await Promise.all([listPurchaseOrders(status), countPurchaseOrdersByStatus()]);
+  const [rows, counts] = await Promise.all([
+    listPurchaseOrders(user.companyId, status),
+    countPurchaseOrdersByStatus(user.companyId),
+  ]);
   return (
     <>
       <PageHeader

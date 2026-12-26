@@ -1,11 +1,11 @@
 import { DEMO_CHANNEL_API_KEY } from "../src/db/seed-data";
-import { expect, loginAs, test } from "./fixtures";
+import { expect, loginAs, signOut, test } from "./fixtures";
 
 test.describe("order-to-ship across two roles", () => {
   test("sales creates and confirms an order, warehouse packs and ships it", async ({ page }) => {
     await loginAs(page, "sales@aurora.test");
     await page.goto("/sales/orders/new");
-    await page.getByLabel("Channel", { exact: true }).selectOption({ label: "General Trade (Distributors)" });
+    await page.getByLabel("Channel", { exact: true }).selectOption({ label: "Distributors and dealers" });
     await page
       .getByLabel("Customer (required)")
       .selectOption({ label: "Shree Ganesh Distributors (DST-MUM-01)" });
@@ -29,7 +29,7 @@ test.describe("order-to-ship across two roles", () => {
     await expect(page.getByRole("button", { name: "Mark packed" })).toHaveCount(0);
     const orderUrl = page.url();
 
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await loginAs(page, "warehouse@aurora.test");
     await page.goto(orderUrl);
     await page.getByRole("button", { name: "Mark packed" }).click();

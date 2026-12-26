@@ -15,8 +15,8 @@ const KIND: Record<string, string> = {
 };
 
 export default async function WarehousesPage() {
-  await requirePagePermission("master:view");
-  const rows = await listWarehousesWithStock();
+  const user = await requirePagePermission("master:view");
+  const rows = await listWarehousesWithStock(user.companyId);
   return (
     <>
       <PageHeader title="Warehouses" guide="warehouses" />

@@ -1,9 +1,13 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { db } from "@/db";
+import { companies } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { ForbiddenError } from "@/lib/errors";
+import { INDUSTRIES } from "@/lib/industries";
 import { can, type Permission, type Role } from "@/lib/rbac";
 
 /**
@@ -16,6 +20,7 @@ export const getCurrentUser = cache(async () => {
   if (!session || session.user.isActive === false) return null;
   return {
     id: session.user.id,
+    companyId: session.user.companyId as string,
     name: session.user.name,
     email: session.user.email,
     role: session.user.role as Role,
@@ -23,6 +28,17 @@ export const getCurrentUser = cache(async () => {
 });
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+
+/** Company of the signed-in user, with its branding and settings. */
+export const getCurrentCompany = cache(async () => {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const [company] = await db.select().from(companies).where(eq(companies.id, user.companyId));
+  return company;
+});
+
+/** Vocabulary and features of the company's industry. */
+export const getCurrentProfile = cache(async () => INDUSTRIES[(await getCurrentCompany()).industry]);
 
 /** Authorise a page. Redirects when signed out or not permitted. */
 export async function requirePagePermission(permission: Permission): Promise<CurrentUser> {

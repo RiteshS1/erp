@@ -30,7 +30,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/channels/[c
 
   try {
     const { order, created } = await ingestChannelOrder(
-      channel.id,
+      channel,
       parsed.data,
       new Date().toISOString().slice(0, 10),
     );

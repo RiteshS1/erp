@@ -7,8 +7,8 @@ import { PoForm } from "./po-form";
 export const metadata: Metadata = { title: "New purchase order" };
 
 export default async function NewPoPage() {
-  await requirePagePermission("purchasing:create");
-  const options = await getPoFormOptions();
+  const user = await requirePagePermission("purchasing:create");
+  const options = await getPoFormOptions(user.companyId);
   return (
     <>
       <PageHeader

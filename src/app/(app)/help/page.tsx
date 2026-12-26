@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { linkClass } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
-import { PRODUCT } from "@/lib/brand";
+import { cn } from "@/components/ui/cn";
+import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { PURCHASE_FLOW, SALES_FLOW, TRANSFER_FLOW, type Flow } from "@/lib/flows";
 import { GLOSSARY } from "@/lib/glossary";
+import { can, PERMISSION_LABEL, PERMISSIONS, ROLE_LABEL, ROLES } from "@/lib/rbac";
+import { ROLE_STORIES } from "@/lib/role-stories";
 import { requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "How it works" };
@@ -34,11 +37,11 @@ const FLOWS: { title: string; intro: string; href: string; link: string; flow: F
 ];
 
 export default async function HelpPage() {
-  await requirePagePermission("dashboard:view");
+  const user = await requirePagePermission("dashboard:view");
   const terms = Object.entries(GLOSSARY).sort(([, a], [, b]) => a.term.localeCompare(b.term));
   return (
     <>
-      <PageHeader title={`How ${PRODUCT} works`} />
+      <PageHeader title="How it works" />
       <p className="mb-8 max-w-[72ch] text-base leading-7">
         An ERP is one shared record of what a company owns, owes and has promised. When the warehouse receives
         a carton, sales can sell it and finance can value it straight away, because all three read the same
@@ -79,6 +82,44 @@ export default async function HelpPage() {
           </Card>
         ))}
       </div>
+
+      <h2 id="access" className="mt-12 scroll-mt-20 text-xl font-semibold font-stretch-semi-expanded">
+        Who can do what
+      </h2>
+      <p className="text-muted mt-1 max-w-[72ch] leading-5">
+        A role is a set of permissions. The app checks the permission each time a page opens or a button is
+        pressed, so hiding a button is a courtesy and not the lock. Your role is highlighted.
+      </p>
+      <Card className="mt-5">
+        <Table>
+          <thead>
+            <tr>
+              <Th>Permission</Th>
+              {ROLES.map((r) => (
+                <Th
+                  key={r}
+                  title={ROLE_STORIES[r].summary}
+                  className={cn(r === user.role && "bg-sunken text-ink")}
+                >
+                  {ROLE_LABEL[r]}
+                </Th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {PERMISSIONS.map((p) => (
+              <Tr key={p}>
+                <Td className="font-medium">{PERMISSION_LABEL[p]}</Td>
+                {ROLES.map((r) => (
+                  <Td key={r} className={cn(r === user.role && "bg-sunken")}>
+                    {can(r, p) ? "Yes" : <span className="text-faint">No</span>}
+                  </Td>
+                ))}
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+      </Card>
 
       <h2 className="mt-12 text-xl font-semibold font-stretch-semi-expanded">Terms</h2>
       <p className="text-muted mt-1">

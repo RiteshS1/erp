@@ -24,7 +24,7 @@ export function StageTrack({ flow, status }: { flow: Flow; status: string }) {
               aria-current={i === current ? "step" : undefined}
               className={cn(
                 "border-line flex flex-1 items-center gap-2 border-b px-4 py-2.5 sm:border-r sm:last:border-r-0",
-                i === current ? "bg-mark text-ink font-semibold" : done ? "text-ink" : "text-faint",
+                i === current ? "bg-mark text-mark-ink font-semibold" : done ? "text-ink" : "text-faint",
               )}
             >
               {done && <Check size={16} strokeWidth={2} />}

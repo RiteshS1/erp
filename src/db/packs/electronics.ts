@@ -1,0 +1,126 @@
+import { customers, product, supplier } from "./helpers";
+import type { IndustryPack } from "./types";
+
+/** Electronics: higher unit values, small cases and production lots without expiry. */
+export const electronics: IndustryPack = {
+  minimumStock: 60,
+  products: [
+    product("AUD-EAR-S2", "Wireless Earbuds S2", "Voltline", "Audio", {
+      hsn: "8518",
+      gst: 18,
+      perCase: 20,
+      mrp: 2999,
+      sell: 2150,
+      cost: 1420,
+      reorder: 80,
+    }),
+    product("AUD-SPK-M1", "Portable Speaker M1", "Voltline", "Audio", {
+      hsn: "8518",
+      gst: 18,
+      perCase: 10,
+      mrp: 3499,
+      sell: 2590,
+      cost: 1780,
+      reorder: 50,
+    }),
+    product("AUD-HDP-PRO", "Noise Cancelling Headphones Pro", "Sonique", "Audio", {
+      hsn: "8518",
+      gst: 18,
+      perCase: 8,
+      mrp: 8999,
+      sell: 6700,
+      cost: 4850,
+      reorder: 24,
+    }),
+    product("PWR-CHG-65", "65W Fast Charger", "Voltline", "Power", {
+      hsn: "8504",
+      gst: 18,
+      perCase: 40,
+      mrp: 1799,
+      sell: 1240,
+      cost: 780,
+      reorder: 160,
+    }),
+    product("PWR-BNK-20", "Power Bank 20000mAh", "Voltline", "Power", {
+      hsn: "8507",
+      gst: 18,
+      perCase: 20,
+      mrp: 2499,
+      sell: 1790,
+      cost: 1180,
+      reorder: 100,
+    }),
+    product("CBL-USC-2M", "USB-C Cable 2m", "Voltline", "Cables", {
+      hsn: "8544",
+      gst: 18,
+      perCase: 100,
+      mrp: 599,
+      sell: 360,
+      cost: 170,
+      reorder: 400,
+    }),
+    product("WCH-ACT-01", "Smart Watch Active", "Sonique", "Wearables", {
+      hsn: "8517",
+      gst: 18,
+      perCase: 10,
+      mrp: 5999,
+      sell: 4350,
+      cost: 3020,
+      reorder: 40,
+    }),
+    product("PHN-A54-128", "Phone A54, 128GB, black", "Nimbus", "Phones", {
+      hsn: "8517",
+      gst: 18,
+      perCase: 10,
+      mrp: 18999,
+      sell: 16200,
+      cost: 13900,
+      reorder: 30,
+    }),
+    product("TAB-T10-64", "Tablet T10, 64GB", "Nimbus", "Tablets", {
+      hsn: "8471",
+      gst: 18,
+      perCase: 5,
+      mrp: 21999,
+      sell: 18400,
+      cost: 15600,
+      reorder: 15,
+    }),
+    product("ACC-CSE-A54", "Clear Case for Phone A54", "Nimbus", "Accessories", {
+      hsn: "3926",
+      gst: 18,
+      perCase: 100,
+      mrp: 499,
+      sell: 270,
+      cost: 95,
+      reorder: 200,
+    }),
+  ],
+  suppliers: [
+    supplier("SUP-VLT", "Voltline Manufacturing", "09", 45),
+    supplier("SUP-SNQ", "Sonique Audio Works", "33", 30),
+    supplier("SUP-NIM", "Nimbus Mobile India", "36", 15),
+  ],
+  customers: customers(
+    [
+      ["Metro Mobile Dealers", "27"],
+      ["Capital Gadget Traders", "07"],
+      ["Deccan Electronics Agency", "29"],
+    ],
+    [
+      ["BrightHouse Superstores", "27"],
+      ["Circuit City Retail", "29"],
+    ],
+  ),
+  openPurchases: [
+    { supplier: "SUP-NIM", warehouse: "BHW-DC", lines: [{ sku: "PHN-A54-128", qty: 100 }] },
+    {
+      supplier: "SUP-VLT",
+      warehouse: "BLR-RDC",
+      lines: [
+        { sku: "PWR-CHG-65", qty: 160 },
+        { sku: "CBL-USC-2M", qty: 400 },
+      ],
+    },
+  ],
+};

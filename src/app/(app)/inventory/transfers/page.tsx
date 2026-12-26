@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Transfers" };
 
 export default async function TransfersPage() {
   const user = await requirePagePermission("inventory:view");
-  const rows = await listTransfers();
+  const rows = await listTransfers(user.companyId);
   return (
     <>
       <PageHeader

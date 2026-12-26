@@ -1,24 +1,25 @@
 import { logout } from "@/app/login/actions";
-import { buttonClass } from "@/components/ui/button";
-import { ROLE_LABEL } from "@/lib/rbac";
-import { getCurrentUser } from "@/server/session";
+import { ROLE_LABEL, ROLES } from "@/lib/rbac";
+import { ROLE_STORIES } from "@/lib/role-stories";
+import { getCurrentCompany, getCurrentUser } from "@/server/session";
+import { AccountMenu } from "./account-menu";
 
 export async function UserMenu() {
   const user = await getCurrentUser();
   if (!user) return null;
+  const company = await getCurrentCompany();
   return (
-    <div className="flex items-center gap-3">
-      <div className="hidden text-right leading-tight sm:block">
-        <div className="font-medium" data-testid="current-user">
-          {user.name}
-        </div>
-        <div className="text-muted text-xs">{ROLE_LABEL[user.role]}</div>
-      </div>
-      <form action={logout}>
-        <button type="submit" className={buttonClass("secondary", "sm")}>
-          Sign out
-        </button>
-      </form>
-    </div>
+    <AccountMenu
+      name={user.name}
+      email={user.email}
+      role={user.role}
+      roles={
+        company.isDemo
+          ? ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r], summary: ROLE_STORIES[r].summary }))
+          : []
+      }
+      roleLabel={ROLE_LABEL[user.role]}
+      logout={logout}
+    />
   );
 }

@@ -11,13 +11,14 @@ import {
   receiveTransfer,
   reserveFefo,
 } from "@/modules/inventory/service";
-import { getProduct, getUserId, getWarehouse, stockOf } from "./helpers";
+import { getProduct, getActor, getWarehouse, stockOf } from "./helpers";
+import type { UserActor } from "@/modules/core/actor";
 
 const today = new Date().toISOString().slice(0, 10);
-let adminId: string;
+let admin: UserActor;
 
 beforeAll(async () => {
-  adminId = await getUserId("admin@aurora.test");
+  admin = await getActor("admin@aurora.test");
 });
 
 describe("stock ledger", () => {
@@ -33,7 +34,7 @@ describe("stock ledger", () => {
         batchId: null,
         qty: 25,
         type: "receipt",
-        actorId: adminId,
+        actor: admin,
       }),
     );
 
@@ -58,7 +59,7 @@ describe("stock ledger", () => {
           batchId: rows[0].batchId,
           qty: -(onHand + 1),
           type: "issue",
-          actorId: adminId,
+          actor: admin,
         }),
       ),
     ).rejects.toBeInstanceOf(InsufficientStockError);
@@ -77,7 +78,7 @@ describe("stock ledger", () => {
           batchId: rows[0].batchId,
           qty: -2,
           reason: " ",
-          actorId: adminId,
+          actor: admin,
         }),
       ),
     ).rejects.toThrow(/reason/i);
@@ -88,7 +89,7 @@ describe("stock ledger", () => {
         batchId: rows[0].batchId,
         qty: -2,
         reason: "Damaged in handling",
-        actorId: adminId,
+        actor: admin,
       }),
     );
     const moves = await db
@@ -148,21 +149,21 @@ describe("inter-warehouse transfer", () => {
         fromWarehouseId: from.id,
         toWarehouseId: to.id,
         lines: [{ productId: p.id, qty: 120 }],
-        actorId: adminId,
+        actor: admin,
       }),
     );
     expect(transfer.number).toMatch(/^ST-\d{4}-\d{6}$/);
 
-    await db.transaction((tx) => dispatchTransfer(tx, transfer.id, adminId, today));
+    await db.transaction((tx) => dispatchTransfer(tx, transfer.id, admin, today));
     expect((await stockOf(p.id, from.id)).onHand).toBe(fromBefore.onHand - 120);
     expect((await stockOf(p.id, to.id)).onHand).toBe(toBefore.onHand); /* in transit: in neither warehouse */
 
-    await db.transaction((tx) => receiveTransfer(tx, transfer.id, adminId));
+    await db.transaction((tx) => receiveTransfer(tx, transfer.id, admin));
     expect((await stockOf(p.id, to.id)).onHand).toBe(toBefore.onHand + 120);
 
     const [t] = await db.select().from(stockTransfers).where(eq(stockTransfers.id, transfer.id));
     expect(t.status).toBe("received");
-    await expect(db.transaction((tx) => receiveTransfer(tx, transfer.id, adminId))).rejects.toThrow(
+    await expect(db.transaction((tx) => receiveTransfer(tx, transfer.id, admin))).rejects.toThrow(
       /Cannot receive/,
     );
   });

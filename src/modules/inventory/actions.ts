@@ -27,7 +27,7 @@ export async function adjustStockAction(input: z.infer<typeof adjustSchema>): Pr
   const res = await toActionResult(async () => {
     const user = await requireActionPermission("inventory:adjust");
     const data = adjustSchema.parse(input);
-    await db.transaction((tx) => adjustStock(tx, { ...data, actorId: user.id }));
+    await db.transaction((tx) => adjustStock(tx, { ...data, actor: user }));
     return undefined;
   });
   revalidatePath("/inventory/stock");
@@ -47,7 +47,7 @@ export async function createTransferAction(
   const res = await toActionResult(async () => {
     const user = await requireActionPermission("inventory:transfer");
     const data = transferSchema.parse(input);
-    const t = await db.transaction((tx) => createTransfer(tx, { ...data, actorId: user.id }));
+    const t = await db.transaction((tx) => createTransfer(tx, { ...data, actor: user }));
     return { id: t.id };
   });
   if (res.ok) redirect(`/inventory/transfers/${res.data.id}`);
@@ -63,10 +63,10 @@ export async function transferAction(
     const today = new Date().toISOString().slice(0, 10);
     await db.transaction((tx) =>
       action === "dispatch"
-        ? dispatchTransfer(tx, id, user.id, today)
+        ? dispatchTransfer(tx, id, user, today)
         : action === "receive"
-          ? receiveTransfer(tx, id, user.id)
-          : cancelTransfer(tx, id, user.id),
+          ? receiveTransfer(tx, id, user)
+          : cancelTransfer(tx, id, user),
     );
     return undefined;
   });
@@ -77,8 +77,12 @@ export async function transferAction(
 
 /** Batches available for the stock adjustment form. */
 export async function batchesForAction(productId: string, warehouseId: string) {
-  await requireActionPermission("inventory:view");
+  const user = await requireActionPermission("inventory:view");
   const { getBatchesForStock } = await import("./queries");
-  const rows = await getBatchesForStock(z.uuid().parse(productId), z.uuid().parse(warehouseId));
+  const rows = await getBatchesForStock(
+    user.companyId,
+    z.uuid().parse(productId),
+    z.uuid().parse(warehouseId),
+  );
   return [...rows];
 }

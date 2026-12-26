@@ -1,7 +1,16 @@
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { DbOrTx, Tx } from "@/db";
-import { batches, stockLevels, stockMovements, stockTransferLines, stockTransfers } from "@/db/schema";
+import {
+  batches,
+  products,
+  stockLevels,
+  stockMovements,
+  stockTransferLines,
+  stockTransfers,
+  warehouses,
+} from "@/db/schema";
 import { DomainError, InsufficientStockError, InvalidTransitionError, PG, pgErrorCode } from "@/lib/errors";
+import type { Actor, UserActor } from "@/modules/core/actor";
 import { audit } from "@/modules/core/audit";
 import { nextDocumentNumber } from "@/modules/core/numbering";
 import { allocateFefo, type Allocation } from "./fefo";
@@ -25,7 +34,7 @@ export type MoveStockInput = {
   refType?: string;
   refId?: string;
   reason?: string;
-  actorId: string | null;
+  actor: Actor;
 };
 
 /**
@@ -82,8 +91,24 @@ export async function moveStock(tx: Tx, input: MoveStockInput) {
     refType: input.refType,
     refId: input.refId,
     reason: input.reason,
-    createdBy: input.actorId,
+    createdBy: input.actor.id,
   });
+}
+
+/** Reject references to products or warehouses that do not belong to the company. */
+async function assertOwned(tx: Tx, companyId: string, ids: { productIds: string[]; warehouseIds: string[] }) {
+  const productIds = [...new Set(ids.productIds)];
+  const warehouseIds = [...new Set(ids.warehouseIds)];
+  const productCount = await tx.$count(
+    products,
+    and(inArray(products.id, productIds), eq(products.companyId, companyId)),
+  );
+  const warehouseCount = await tx.$count(
+    warehouses,
+    and(inArray(warehouses.id, warehouseIds), eq(warehouses.companyId, companyId)),
+  );
+  if (productCount !== productIds.length) throw new DomainError("INVALID_PRODUCT", "Unknown product");
+  if (warehouseCount !== warehouseIds.length) throw new DomainError("INVALID_WAREHOUSE", "Unknown warehouse");
 }
 
 export async function getOrCreateBatch(
@@ -192,14 +217,22 @@ export async function adjustStock(
     batchId: string | null;
     qty: number;
     reason: string;
-    actorId: string;
+    actor: UserActor;
   },
 ) {
   if (!input.reason.trim())
     throw new DomainError("REASON_REQUIRED", "A reason is required for stock adjustments");
+  await assertOwned(tx, input.actor.companyId, {
+    productIds: [input.productId],
+    warehouseIds: [input.warehouseId],
+  });
+  if (input.batchId) {
+    const [batch] = await tx.select().from(batches).where(eq(batches.id, input.batchId));
+    if (batch?.productId !== input.productId)
+      throw new DomainError("INVALID_BATCH", "This batch belongs to another product");
+  }
   await moveStock(tx, { ...input, type: "adjustment" });
-  await audit(tx, {
-    actorId: input.actorId,
+  await audit(tx, input.actor, {
     action: "inventory.adjust",
     entityType: "product",
     entityId: input.productId,
@@ -214,27 +247,31 @@ export async function createTransfer(
     toWarehouseId: string;
     lines: { productId: string; qty: number }[];
     notes?: string;
-    actorId: string;
+    actor: UserActor;
   },
 ) {
   if (input.fromWarehouseId === input.toWarehouseId) {
     throw new DomainError("SAME_WAREHOUSE", "Source and destination warehouses must differ");
   }
   if (input.lines.length === 0) throw new DomainError("NO_LINES", "Add at least one product");
-  const number = await nextDocumentNumber(tx, "stock_transfer");
+  await assertOwned(tx, input.actor.companyId, {
+    productIds: input.lines.map((l) => l.productId),
+    warehouseIds: [input.fromWarehouseId, input.toWarehouseId],
+  });
+  const number = await nextDocumentNumber(tx, input.actor.companyId, "stock_transfer");
   const [transfer] = await tx
     .insert(stockTransfers)
     .values({
+      companyId: input.actor.companyId,
       number,
       fromWarehouseId: input.fromWarehouseId,
       toWarehouseId: input.toWarehouseId,
       notes: input.notes,
-      createdBy: input.actorId,
+      createdBy: input.actor.id,
     })
     .returning();
   await tx.insert(stockTransferLines).values(input.lines.map((l) => ({ transferId: transfer.id, ...l })));
-  await audit(tx, {
-    actorId: input.actorId,
+  await audit(tx, input.actor, {
     action: "transfer.create",
     entityType: "stock_transfer",
     entityId: transfer.id,
@@ -246,8 +283,8 @@ export async function createTransfer(
  * Dispatch a transfer: allocate batches by FEFO, replace the planned lines with
  * batch-specific ones, and remove the units from the source warehouse.
  */
-export async function dispatchTransfer(tx: Tx, transferId: string, actorId: string, today: string) {
-  const transfer = await lockTransfer(tx, transferId);
+export async function dispatchTransfer(tx: Tx, transferId: string, actor: UserActor, today: string) {
+  const transfer = await lockTransfer(tx, transferId, actor.companyId);
   if (transfer.status !== "draft") throw new InvalidTransitionError("transfer", transfer.status, "dispatch");
 
   const lines = await tx
@@ -273,7 +310,7 @@ export async function dispatchTransfer(tx: Tx, transferId: string, actorId: stri
         type: "transfer_out",
         refType: "stock_transfer",
         refId: transferId,
-        actorId,
+        actor,
       });
     }
   }
@@ -281,16 +318,15 @@ export async function dispatchTransfer(tx: Tx, transferId: string, actorId: stri
     .update(stockTransfers)
     .set({ status: "in_transit", dispatchedAt: new Date() })
     .where(eq(stockTransfers.id, transferId));
-  await audit(tx, {
-    actorId,
+  await audit(tx, actor, {
     action: "transfer.dispatch",
     entityType: "stock_transfer",
     entityId: transferId,
   });
 }
 
-export async function receiveTransfer(tx: Tx, transferId: string, actorId: string) {
-  const transfer = await lockTransfer(tx, transferId);
+export async function receiveTransfer(tx: Tx, transferId: string, actor: UserActor) {
+  const transfer = await lockTransfer(tx, transferId, actor.companyId);
   if (transfer.status !== "in_transit")
     throw new InvalidTransitionError("transfer", transfer.status, "receive");
   const lines = await tx
@@ -306,30 +342,33 @@ export async function receiveTransfer(tx: Tx, transferId: string, actorId: strin
       type: "transfer_in",
       refType: "stock_transfer",
       refId: transferId,
-      actorId,
+      actor,
     });
   }
   await tx
     .update(stockTransfers)
     .set({ status: "received", receivedAt: new Date() })
     .where(eq(stockTransfers.id, transferId));
-  await audit(tx, {
-    actorId,
+  await audit(tx, actor, {
     action: "transfer.receive",
     entityType: "stock_transfer",
     entityId: transferId,
   });
 }
 
-export async function cancelTransfer(tx: Tx, transferId: string, actorId: string) {
-  const transfer = await lockTransfer(tx, transferId);
+export async function cancelTransfer(tx: Tx, transferId: string, actor: UserActor) {
+  const transfer = await lockTransfer(tx, transferId, actor.companyId);
   if (transfer.status !== "draft") throw new InvalidTransitionError("transfer", transfer.status, "cancel");
   await tx.update(stockTransfers).set({ status: "cancelled" }).where(eq(stockTransfers.id, transferId));
-  await audit(tx, { actorId, action: "transfer.cancel", entityType: "stock_transfer", entityId: transferId });
+  await audit(tx, actor, { action: "transfer.cancel", entityType: "stock_transfer", entityId: transferId });
 }
 
-async function lockTransfer(tx: Tx, transferId: string) {
-  const [t] = await tx.select().from(stockTransfers).where(eq(stockTransfers.id, transferId)).for("update");
+async function lockTransfer(tx: Tx, transferId: string, companyId: string) {
+  const [t] = await tx
+    .select()
+    .from(stockTransfers)
+    .where(and(eq(stockTransfers.id, transferId), eq(stockTransfers.companyId, companyId)))
+    .for("update");
   if (!t) throw new DomainError("NOT_FOUND", "Transfer not found");
   return t;
 }

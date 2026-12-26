@@ -1,5 +1,16 @@
-import { bigserial, integer, jsonb, pgTable, primaryKey, text, timestamp, index } from "drizzle-orm/pg-core";
+import {
+  bigserial,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  index,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { companies } from "./company";
 
 /**
  * Document number counters (SO-2026-000123, PO-2026-000045).
@@ -11,11 +22,14 @@ import { user } from "./auth";
 export const documentSequences = pgTable(
   "document_sequences",
   {
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id),
     docType: text().notNull(),
     year: integer().notNull(),
     nextValue: integer().notNull().default(1),
   },
-  (t) => [primaryKey({ columns: [t.docType, t.year] })],
+  (t) => [primaryKey({ columns: [t.companyId, t.docType, t.year] })],
 );
 
 /** Append-only audit trail of state-changing actions: actor, action, entity and time. */
@@ -23,6 +37,9 @@ export const auditLogs = pgTable(
   "audit_logs",
   {
     id: bigserial({ mode: "number" }).primaryKey(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id),
     actorId: text().references(() => user.id),
     action: text().notNull(),
     entityType: text().notNull(),
@@ -30,5 +47,5 @@ export const auditLogs = pgTable(
     data: jsonb(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index().on(t.entityType, t.entityId), index().on(t.createdAt)],
+  (t) => [index().on(t.entityType, t.entityId), index().on(t.companyId, t.id)],
 );

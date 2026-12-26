@@ -14,8 +14,8 @@ const BUYER: Record<string, string> = {
 };
 
 export default async function ChannelsPage() {
-  await requirePagePermission("master:view");
-  const rows = await listChannels();
+  const user = await requirePagePermission("master:view");
+  const rows = await listChannels(user.companyId);
   return (
     <>
       <PageHeader title="Sales channels" guide="channels" />

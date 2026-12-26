@@ -2,17 +2,28 @@ import "server-only";
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { batches, products, stockMovements, stockTransferLines, user, warehouses } from "@/db/schema";
+import { containsPattern } from "@/lib/like";
 
 /** Read models for the inventory screens. Aggregation happens in SQL. */
-export async function listWarehouses() {
-  return db.select().from(warehouses).orderBy(asc(warehouses.code));
+export async function listWarehouses(companyId: string) {
+  return db
+    .select()
+    .from(warehouses)
+    .where(eq(warehouses.companyId, companyId))
+    .orderBy(asc(warehouses.code));
 }
 
 /** Stock on hand per product and warehouse, aggregated over batches. */
-export async function getStockOnHand(filters: { warehouseId?: string; q?: string; lowOnly?: boolean }) {
-  const where: SQL[] = [];
+export async function getStockOnHand(
+  companyId: string,
+  filters: { warehouseId?: string; q?: string; lowOnly?: boolean },
+) {
+  const where: SQL[] = [sql`p.company_id = ${companyId}`];
   if (filters.warehouseId) where.push(sql`w.id = ${filters.warehouseId}`);
-  if (filters.q) where.push(sql`(p.sku ilike ${`%${filters.q}%`} or p.name ilike ${`%${filters.q}%`})`);
+  if (filters.q)
+    where.push(
+      sql`(p.sku ilike ${containsPattern(filters.q)} or p.name ilike ${containsPattern(filters.q)})`,
+    );
   const rows = await db.execute<{
     product_id: string;
     sku: string;
@@ -40,7 +51,7 @@ export async function getStockOnHand(filters: { warehouseId?: string; q?: string
     join products p on p.id = sl.product_id
     join warehouses w on w.id = sl.warehouse_id
     left join batches b on b.id = sl.batch_id
-    ${where.length ? sql`where ${sql.join(where, sql` and `)}` : sql``}
+    where ${sql.join(where, sql` and `)}
     group by p.id, w.id
     ${filters.lowOnly ? sql`having sum(sl.on_hand - sl.reserved) < p.reorder_point and w.type in ('central_dc','regional_dc')` : sql``}
     order by p.sku, w.code
@@ -49,7 +60,7 @@ export async function getStockOnHand(filters: { warehouseId?: string; q?: string
   return rows.map((r) => ({ ...r, value: Number(r.value) }));
 }
 
-export async function getBatchesForStock(productId: string, warehouseId: string) {
+export async function getBatchesForStock(companyId: string, productId: string, warehouseId: string) {
   return db.execute<{
     batch_id: string | null;
     batch_no: string | null;
@@ -58,25 +69,32 @@ export async function getBatchesForStock(productId: string, warehouseId: string)
     reserved: number;
   }>(sql`
     select sl.batch_id, b.batch_no, b.expiry_date::text, sl.on_hand, sl.reserved
-    from stock_levels sl left join batches b on b.id = sl.batch_id
+    from stock_levels sl
+    join products p on p.id = sl.product_id and p.company_id = ${companyId}
+    left join batches b on b.id = sl.batch_id
     where sl.product_id = ${productId} and sl.warehouse_id = ${warehouseId}
     order by b.expiry_date nulls last
   `);
 }
 
-export async function listMovements(filters: {
-  warehouseId?: string;
-  type?: string;
-  q?: string;
-  page?: number;
-}) {
+export async function listMovements(
+  companyId: string,
+  filters: {
+    warehouseId?: string;
+    type?: string;
+    q?: string;
+    page?: number;
+  },
+) {
   const pageSize = 50;
   const page = Math.max(1, filters.page ?? 1);
-  const where: SQL[] = [];
+  const where: SQL[] = [eq(products.companyId, companyId)];
   if (filters.warehouseId) where.push(eq(stockMovements.warehouseId, filters.warehouseId));
   if (filters.type) where.push(sql`${stockMovements.type} = ${filters.type}`);
   if (filters.q)
-    where.push(or(ilike(products.sku, `%${filters.q}%`), ilike(products.name, `%${filters.q}%`))!);
+    where.push(
+      or(ilike(products.sku, containsPattern(filters.q)), ilike(products.name, containsPattern(filters.q)))!,
+    );
   const rows = await db
     .select({
       id: stockMovements.id,
@@ -98,14 +116,14 @@ export async function listMovements(filters: {
     .innerJoin(warehouses, eq(warehouses.id, stockMovements.warehouseId))
     .leftJoin(batches, eq(batches.id, stockMovements.batchId))
     .leftJoin(user, eq(user.id, stockMovements.createdBy))
-    .where(where.length ? and(...where) : undefined)
+    .where(and(...where))
     .orderBy(desc(stockMovements.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
   return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }
 
-export async function listTransfers() {
+export async function listTransfers(companyId: string) {
   return db.execute<{
     id: string;
     number: string;
@@ -122,13 +140,14 @@ export async function listTransfers() {
     join warehouses fw on fw.id = t.from_warehouse_id
     join warehouses tw on tw.id = t.to_warehouse_id
     left join stock_transfer_lines l on l.transfer_id = t.id
+    where t.company_id = ${companyId}
     group by t.id, fw.code, tw.code
     order by t.created_at desc
     limit 200
   `);
 }
 
-export async function getTransfer(id: string) {
+export async function getTransfer(companyId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [t] = await db.execute<{
     id: string;
@@ -146,7 +165,7 @@ export async function getTransfer(id: string) {
     from stock_transfers t
     join warehouses fw on fw.id = t.from_warehouse_id
     join warehouses tw on tw.id = t.to_warehouse_id
-    where t.id = ${id}
+    where t.id = ${id} and t.company_id = ${companyId}
   `);
   if (!t) return null;
   const lines = await db
@@ -166,10 +185,10 @@ export async function getTransfer(id: string) {
   return { ...t, lines };
 }
 
-export async function getProductOptions() {
+export async function getProductOptions(companyId: string) {
   return db
     .select({ id: products.id, sku: products.sku, name: products.name })
     .from(products)
-    .where(eq(products.isActive, true))
+    .where(and(eq(products.companyId, companyId), eq(products.isActive, true)))
     .orderBy(asc(products.sku));
 }

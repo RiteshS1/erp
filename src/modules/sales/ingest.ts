@@ -1,16 +1,18 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { products, salesChannels, salesOrders } from "@/db/schema";
 import { DomainError } from "@/lib/errors";
 import { parseRupeesToMinor } from "@/lib/money";
+import type { Actor } from "@/modules/core/actor";
 import { confirmSalesOrder, createSalesOrder } from "./service";
 
 /**
  * Order intake from external channels (marketplace or website webhook).
  *
- *  - Authentication: per-channel API key, compared in constant time.
+ *  - Authentication: per-channel API key, looked up by its SHA-256 hash. Channel codes repeat
+ *   across companies, so the key also identifies the company.
  *  - Validation: strict schema for the external payload.
  *  - Idempotency: webhooks are delivered at least once. The unique index on
  *    (channel_id, external_ref) guarantees a single order per external id, even when
@@ -42,17 +44,30 @@ export const channelOrderSchema = z.object({
 
 export type ChannelOrderPayload = z.infer<typeof channelOrderSchema>;
 
+export const hashApiKey = (key: string) => createHash("sha256").update(key).digest("hex");
+
 export async function authenticateChannel(code: string, apiKey: string | null) {
   if (!apiKey) return null;
-  const [channel] = await db.select().from(salesChannels).where(eq(salesChannels.code, code.toUpperCase()));
-  if (!channel?.isActive || !channel.apiKeyHash) return null;
-  const given = Buffer.from(createHash("sha256").update(apiKey).digest("hex"));
-  const expected = Buffer.from(channel.apiKeyHash);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
-  return channel;
+  const [channel] = await db
+    .select()
+    .from(salesChannels)
+    .where(
+      and(
+        eq(salesChannels.code, code.toUpperCase()),
+        eq(salesChannels.apiKeyHash, hashApiKey(apiKey)),
+        eq(salesChannels.isActive, true),
+      ),
+    );
+  return channel ?? null;
 }
 
-export async function ingestChannelOrder(channelId: string, payload: ChannelOrderPayload, today: string) {
+export async function ingestChannelOrder(
+  channel: { id: string; companyId: string },
+  payload: ChannelOrderPayload,
+  today: string,
+) {
+  const channelId = channel.id;
+  const actor: Actor = { id: null, companyId: channel.companyId };
   const existing = await findByExternalRef(channelId, payload.externalRef);
   if (existing) return { order: existing, created: false };
 
@@ -60,7 +75,7 @@ export async function ingestChannelOrder(channelId: string, payload: ChannelOrde
   const productRows = await db
     .select({ id: products.id, sku: products.sku })
     .from(products)
-    .where(inArray(products.sku, skus));
+    .where(and(eq(products.companyId, channel.companyId), inArray(products.sku, skus)));
   const bySku = new Map(productRows.map((p) => [p.sku, p.id]));
   const unknown = skus.filter((s) => !bySku.has(s));
   if (unknown.length) throw new DomainError("UNKNOWN_SKU", `Unknown SKU(s): ${unknown.join(", ")}`);
@@ -76,9 +91,9 @@ export async function ingestChannelOrder(channelId: string, payload: ChannelOrde
           qty: l.qty,
           unitPrice: l.unitPrice ? parseRupeesToMinor(l.unitPrice) : undefined,
         })),
-        actorId: null,
+        actor,
       });
-      await confirmSalesOrder(tx, o.id, null, today);
+      await confirmSalesOrder(tx, o.id, actor, today);
       /* Re-read to return the confirmed status. */
       const [confirmed] = await tx.select().from(salesOrders).where(eq(salesOrders.id, o.id));
       return confirmed;

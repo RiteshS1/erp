@@ -1,6 +1,7 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db";
 import {
+  companies,
   goodsReceiptLines,
   goodsReceipts,
   products,
@@ -10,7 +11,7 @@ import {
   warehouses,
 } from "@/db/schema";
 import { DomainError, ForbiddenError, InvalidTransitionError, PG, pgErrorCode } from "@/lib/errors";
-import { PO_APPROVAL_THRESHOLD_MINOR } from "@/lib/rbac";
+import type { UserActor } from "@/modules/core/actor";
 import { audit } from "@/modules/core/audit";
 import { nextDocumentNumber } from "@/modules/core/numbering";
 import { getOrCreateBatch, moveStock } from "@/modules/inventory/service";
@@ -29,20 +30,32 @@ export type CreatePoInput = {
   expectedDate?: string | null;
   notes?: string | null;
   lines: { productId: string; qty: number; unitCost?: number }[];
-  actorId: string;
+  actor: UserActor;
 };
 
 export async function createPurchaseOrder(tx: Tx, input: CreatePoInput) {
   if (input.lines.length === 0) throw new DomainError("NO_LINES", "Add at least one product");
-  const [supplier] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId));
+  const { companyId } = input.actor;
+  const [supplier] = await tx
+    .select()
+    .from(suppliers)
+    .where(and(eq(suppliers.id, input.supplierId), eq(suppliers.companyId, companyId)));
   if (!supplier?.isActive) throw new DomainError("INVALID_SUPPLIER", "Unknown or inactive supplier");
-  const [warehouse] = await tx.select().from(warehouses).where(eq(warehouses.id, input.warehouseId));
+  const [warehouse] = await tx
+    .select()
+    .from(warehouses)
+    .where(and(eq(warehouses.id, input.warehouseId), eq(warehouses.companyId, companyId)));
   if (!warehouse?.isActive) throw new DomainError("INVALID_WAREHOUSE", "Unknown or inactive warehouse");
 
   const productRows = await tx
     .select()
     .from(products)
-    .where(inArray(products.id, [...new Set(input.lines.map((l) => l.productId))]));
+    .where(
+      and(
+        inArray(products.id, [...new Set(input.lines.map((l) => l.productId))]),
+        eq(products.companyId, companyId),
+      ),
+    );
   const byId = new Map(productRows.map((p) => [p.id, p]));
   const priced = input.lines.map((l) => {
     const p = byId.get(l.productId);
@@ -55,10 +68,11 @@ export async function createPurchaseOrder(tx: Tx, input: CreatePoInput) {
     { intraState: supplier.stateCode === warehouse.stateCode },
   );
 
-  const number = await nextDocumentNumber(tx, "purchase_order");
+  const number = await nextDocumentNumber(tx, companyId, "purchase_order");
   const [po] = await tx
     .insert(purchaseOrders)
     .values({
+      companyId,
       number,
       supplierId: supplier.id,
       warehouseId: warehouse.id,
@@ -67,7 +81,7 @@ export async function createPurchaseOrder(tx: Tx, input: CreatePoInput) {
       subtotal: doc.subtotal,
       taxTotal: doc.taxTotal,
       grandTotal: doc.grandTotal,
-      createdBy: input.actorId,
+      createdBy: input.actor.id,
     })
     .returning();
   await tx.insert(purchaseOrderLines).values(
@@ -82,8 +96,7 @@ export async function createPurchaseOrder(tx: Tx, input: CreatePoInput) {
       lineTotal: doc.lines[i].lineTotal,
     })),
   );
-  await audit(tx, {
-    actorId: input.actorId,
+  await audit(tx, input.actor, {
     action: "purchase_order.create",
     entityType: "purchase_order",
     entityId: po.id,
@@ -92,8 +105,12 @@ export async function createPurchaseOrder(tx: Tx, input: CreatePoInput) {
   return po;
 }
 
-async function lockPo(tx: Tx, poId: string) {
-  const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, poId)).for("update");
+async function lockPo(tx: Tx, poId: string, companyId: string) {
+  const [po] = await tx
+    .select()
+    .from(purchaseOrders)
+    .where(and(eq(purchaseOrders.id, poId), eq(purchaseOrders.companyId, companyId)))
+    .for("update");
   if (!po) throw new DomainError("NOT_FOUND", "Purchase order not found");
   return po;
 }
@@ -103,16 +120,19 @@ function assertPo(status: PoStatus, action: PoAction) {
     throw new InvalidTransitionError("purchase order", status.replace("_", " "), action);
 }
 
-export async function submitPurchaseOrder(tx: Tx, poId: string, actorId: string) {
-  const po = await lockPo(tx, poId);
+export async function submitPurchaseOrder(tx: Tx, poId: string, actor: UserActor) {
+  const po = await lockPo(tx, poId, actor.companyId);
   assertPo(po.status, "submit");
-  const status = statusAfterSubmit(po.grandTotal, PO_APPROVAL_THRESHOLD_MINOR);
+  const [company] = await tx
+    .select({ approvalLimit: companies.approvalLimit })
+    .from(companies)
+    .where(eq(companies.id, po.companyId));
+  const status = statusAfterSubmit(po.grandTotal, company.approvalLimit);
   await tx
     .update(purchaseOrders)
     .set(status === "approved" ? { status, approvedAt: new Date() } : { status })
     .where(eq(purchaseOrders.id, poId));
-  await audit(tx, {
-    actorId,
+  await audit(tx, actor, {
     action: status === "approved" ? "purchase_order.auto_approve" : "purchase_order.submit",
     entityType: "purchase_order",
     entityId: poId,
@@ -124,29 +144,27 @@ export async function submitPurchaseOrder(tx: Tx, poId: string, actorId: string)
  * Approve a purchase order. Separation of duties is enforced here: the creator can never
  * approve their own order, whatever their role permits.
  */
-export async function approvePurchaseOrder(tx: Tx, poId: string, approverId: string) {
-  const po = await lockPo(tx, poId);
+export async function approvePurchaseOrder(tx: Tx, poId: string, approver: UserActor) {
+  const po = await lockPo(tx, poId, approver.companyId);
   assertPo(po.status, "approve");
-  if (po.createdBy === approverId)
+  if (po.createdBy === approver.id)
     throw new ForbiddenError("You cannot approve a purchase order you raised yourself");
   await tx
     .update(purchaseOrders)
-    .set({ status: "approved", approvedBy: approverId, approvedAt: new Date() })
+    .set({ status: "approved", approvedBy: approver.id, approvedAt: new Date() })
     .where(eq(purchaseOrders.id, poId));
-  await audit(tx, {
-    actorId: approverId,
+  await audit(tx, approver, {
     action: "purchase_order.approve",
     entityType: "purchase_order",
     entityId: poId,
   });
 }
 
-export async function rejectPurchaseOrder(tx: Tx, poId: string, actorId: string, reason: string) {
-  const po = await lockPo(tx, poId);
+export async function rejectPurchaseOrder(tx: Tx, poId: string, actor: UserActor, reason: string) {
+  const po = await lockPo(tx, poId, actor.companyId);
   assertPo(po.status, "reject");
   await tx.update(purchaseOrders).set({ status: "draft" }).where(eq(purchaseOrders.id, poId));
-  await audit(tx, {
-    actorId,
+  await audit(tx, actor, {
     action: "purchase_order.reject",
     entityType: "purchase_order",
     entityId: poId,
@@ -154,11 +172,11 @@ export async function rejectPurchaseOrder(tx: Tx, poId: string, actorId: string,
   });
 }
 
-export async function cancelPurchaseOrder(tx: Tx, poId: string, actorId: string) {
-  const po = await lockPo(tx, poId);
+export async function cancelPurchaseOrder(tx: Tx, poId: string, actor: UserActor) {
+  const po = await lockPo(tx, poId, actor.companyId);
   assertPo(po.status, "cancel");
   await tx.update(purchaseOrders).set({ status: "cancelled" }).where(eq(purchaseOrders.id, poId));
-  await audit(tx, { actorId, action: "purchase_order.cancel", entityType: "purchase_order", entityId: poId });
+  await audit(tx, actor, { action: "purchase_order.cancel", entityType: "purchase_order", entityId: poId });
 }
 
 export type ReceiptLineInput = {
@@ -175,9 +193,9 @@ export type ReceiptLineInput = {
  */
 export async function receiveGoods(
   tx: Tx,
-  input: { poId: string; lines: ReceiptLineInput[]; notes?: string; actorId: string },
+  input: { poId: string; lines: ReceiptLineInput[]; notes?: string; actor: UserActor },
 ) {
-  const po = await lockPo(tx, input.poId);
+  const po = await lockPo(tx, input.poId, input.actor.companyId);
   assertPo(po.status, "receive");
   const lines = input.lines.filter((l) => l.qty > 0);
   if (lines.length === 0)
@@ -195,14 +213,15 @@ export async function receiveGoods(
     .where(eq(purchaseOrderLines.poId, po.id));
   const byId = new Map(poLines.map((l) => [l.line.id, l]));
 
-  const number = await nextDocumentNumber(tx, "goods_receipt");
+  const number = await nextDocumentNumber(tx, input.actor.companyId, "goods_receipt");
   const [grn] = await tx
     .insert(goodsReceipts)
     .values({
+      companyId: po.companyId,
       number,
       poId: po.id,
       warehouseId: po.warehouseId,
-      receivedBy: input.actorId,
+      receivedBy: input.actor.id,
       notes: input.notes,
     })
     .returning();
@@ -249,7 +268,7 @@ export async function receiveGoods(
       type: "receipt",
       refType: "goods_receipt",
       refId: grn.id,
-      actorId: input.actorId,
+      actor: input.actor,
     });
   }
 
@@ -259,8 +278,7 @@ export async function receiveGoods(
     .where(eq(purchaseOrderLines.poId, po.id));
   const status = statusAfterReceipt(updated);
   await tx.update(purchaseOrders).set({ status }).where(eq(purchaseOrders.id, po.id));
-  await audit(tx, {
-    actorId: input.actorId,
+  await audit(tx, input.actor, {
     action: "purchase_order.receive",
     entityType: "purchase_order",
     entityId: po.id,

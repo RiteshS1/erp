@@ -5,7 +5,8 @@
  * (bg-surface, text-muted, border-line), never raw values.
  *
  * `mark` indicates the current position: the current page, stage or day. It is not used
- * for decoration or for warnings, which use `warn`.
+ * for decoration or for warnings, which use `warn`. Inside the application it takes the brand
+ * colour of the company (--brand), with a text colour that stays legible on it (--brand-ink).
  */
 @theme inline {
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
@@ -21,8 +22,8 @@
 
   --color-action: #18191b;
   --color-action-hover: #3a3c40;
-  --color-mark: #ffc717;
-  --color-mark-soft: #fff4cf;
+  --color-mark: var(--brand, #ffc717);
+  --color-mark-ink: var(--brand-ink, #18191b);
 
   --color-ok: #146c43;
   --color-ok-soft: #e3f3ea;

@@ -120,10 +120,10 @@ export function WorkQueue({ queue, role }: { queue: Queue; role: Role }) {
                 <span className="w-10 text-right text-lg font-semibold tabular-nums">
                   {formatQty(queue[j.key])}
                 </span>
-                <span className="min-w-0 flex-1">{queue[j.key] === 1 ? j.one : j.many}</span>
-                {!can(role, j.act) && (
-                  <span className="text-muted text-right text-[13px]">Waiting for {j.owner}</span>
-                )}
+                <span className="flex min-w-0 flex-1 flex-col justify-between gap-x-4 sm:flex-row">
+                  <span>{queue[j.key] === 1 ? j.one : j.many}</span>
+                  {!can(role, j.act) && <span className="text-muted text-[13px]">Waiting for {j.owner}</span>}
+                </span>
                 <ChevronRight size={16} strokeWidth={1.75} className="text-faint" />
               </Link>
             </li>

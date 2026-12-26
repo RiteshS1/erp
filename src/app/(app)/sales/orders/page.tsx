@@ -35,8 +35,8 @@ export default async function SalesOrdersPage({ searchParams }: PageProps<"/sale
   const q = typeof sp.q === "string" ? sp.q.slice(0, 50) : undefined;
   const page = Number(sp.page) || 1;
   const [{ rows, total, pageSize }, counts] = await Promise.all([
-    listSalesOrders({ status, channel, q, page }),
-    countSalesOrdersByStatus(),
+    listSalesOrders(user.companyId, { status, channel, q, page }),
+    countSalesOrdersByStatus(user.companyId),
   ]);
   /* Counts cover all orders and are hidden while a search is active. */
   const countOf = (s: SalesOrderStatus) => (q || channel ? undefined : (counts.get(s) ?? 0));

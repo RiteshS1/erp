@@ -1,6 +1,6 @@
 "use server";
 
-import { ilike, or } from "drizzle-orm";
+import { and, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { products, purchaseOrders, salesOrders, stockTransfers } from "@/db/schema";
 import { humanize } from "@/lib/format";
@@ -26,28 +26,38 @@ export async function findRecords(query: string) {
       ? db
           .select({ id: salesOrders.id, number: salesOrders.number, status: salesOrders.status })
           .from(salesOrders)
-          .where(or(ilike(salesOrders.number, like), ilike(salesOrders.externalRef, like)))
+          .where(
+            and(
+              eq(salesOrders.companyId, user.companyId),
+              or(ilike(salesOrders.number, like), ilike(salesOrders.externalRef, like)),
+            ),
+          )
           .limit(LIMIT)
       : [],
     can(user.role, "purchasing:view")
       ? db
           .select({ id: purchaseOrders.id, number: purchaseOrders.number, status: purchaseOrders.status })
           .from(purchaseOrders)
-          .where(ilike(purchaseOrders.number, like))
+          .where(and(eq(purchaseOrders.companyId, user.companyId), ilike(purchaseOrders.number, like)))
           .limit(LIMIT)
       : [],
     can(user.role, "inventory:view")
       ? db
           .select({ id: stockTransfers.id, number: stockTransfers.number, status: stockTransfers.status })
           .from(stockTransfers)
-          .where(ilike(stockTransfers.number, like))
+          .where(and(eq(stockTransfers.companyId, user.companyId), ilike(stockTransfers.number, like)))
           .limit(LIMIT)
       : [],
     can(user.role, "inventory:view")
       ? db
           .select({ sku: products.sku, name: products.name })
           .from(products)
-          .where(or(ilike(products.sku, like), ilike(products.name, like)))
+          .where(
+            and(
+              eq(products.companyId, user.companyId),
+              or(ilike(products.sku, like), ilike(products.name, like)),
+            ),
+          )
           .limit(LIMIT)
       : [],
   ]);

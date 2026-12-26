@@ -4,16 +4,21 @@ import { Sub, Table, Td, Th, Tr } from "@/components/ui/table";
 import { Term } from "@/components/ui/term";
 import { formatINR } from "@/lib/money";
 import { listProducts } from "@/modules/master/queries";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentProfile, requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Products" };
 
 export default async function ProductsPage() {
-  await requirePagePermission("master:view");
-  const rows = await listProducts();
+  const user = await requirePagePermission("master:view");
+  const { terms, tracksExpiry } = await getCurrentProfile();
+  const rows = await listProducts(user.companyId);
   return (
     <>
-      <PageHeader title="Products" description="Cost and selling prices are before GST" guide="products" />
+      <PageHeader
+        title={terms.products}
+        description="Cost and selling prices are before GST"
+        guide="products"
+      />
       <Card>
         <Table>
           <thead>
@@ -35,7 +40,7 @@ export default async function ProductsPage() {
                 <Term id="mrp" />
               </Th>
               <Th align="right">Margin</Th>
-              <Th>Shelf life</Th>
+              {tracksExpiry && <Th>Shelf life</Th>}
             </tr>
           </thead>
           <tbody>
@@ -55,7 +60,7 @@ export default async function ProductsPage() {
                 <Td align="right">{formatINR(p.sellingPrice)}</Td>
                 <Td align="right">{formatINR(p.mrp)}</Td>
                 <Td align="right">{(((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100).toFixed(1)}%</Td>
-                <Td>{p.shelfLifeDays ? `${p.shelfLifeDays} days` : "Does not expire"}</Td>
+                {tracksExpiry && <Td>{p.shelfLifeDays ? `${p.shelfLifeDays} days` : "Does not expire"}</Td>}
               </Tr>
             ))}
           </tbody>

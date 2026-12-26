@@ -7,7 +7,7 @@ import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
 import { Term } from "@/components/ui/term";
 import { formatDateTime, formatQty, humanize } from "@/lib/format";
 import { listMovements, listWarehouses } from "@/modules/inventory/queries";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentProfile, requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Stock ledger" };
 
@@ -19,15 +19,16 @@ const TONE: Record<string, Tone> = {
 };
 
 export default async function MovementsPage({ searchParams }: PageProps<"/inventory/movements">) {
-  await requirePagePermission("inventory:view");
+  const user = await requirePagePermission("inventory:view");
+  const { terms } = await getCurrentProfile();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 50) : undefined;
   const warehouseId = typeof sp.warehouse === "string" && sp.warehouse ? sp.warehouse : undefined;
   const type = TYPES.find((t) => t === sp.type);
   const page = Number(sp.page) || 1;
   const [warehouses, { rows, total, pageSize }] = await Promise.all([
-    listWarehouses(),
-    listMovements({ q, warehouseId, type, page }),
+    listWarehouses(user.companyId),
+    listMovements(user.companyId, { q, warehouseId, type, page }),
   ]);
 
   return (
@@ -60,7 +61,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
               <Th>Product</Th>
               <Th>Warehouse</Th>
               <Th>
-                <Term id="batch" />
+                <Term id="batch">{terms.batch}</Term>
               </Th>
               <Th align="right">Units</Th>
               <Th>Because of</Th>

@@ -17,15 +17,18 @@ import { containsPattern } from "@/lib/like";
 import type { SalesOrderStatus } from "./state";
 
 /** Read models for the sales screens. Writes live in service.ts. */
-export async function listSalesOrders(filters: {
-  status?: SalesOrderStatus;
-  channel?: string;
-  q?: string;
-  page?: number;
-}) {
+export async function listSalesOrders(
+  companyId: string,
+  filters: {
+    status?: SalesOrderStatus;
+    channel?: string;
+    q?: string;
+    page?: number;
+  },
+) {
   const pageSize = 25;
   const page = Math.max(1, filters.page ?? 1);
-  const where: SQL[] = [];
+  const where: SQL[] = [eq(salesOrders.companyId, companyId)];
   if (filters.status) where.push(eq(salesOrders.status, filters.status));
   if (filters.channel) where.push(eq(salesChannels.code, filters.channel));
   if (filters.q?.trim()) {
@@ -52,7 +55,7 @@ export async function listSalesOrders(filters: {
     .innerJoin(salesChannels, eq(salesChannels.id, salesOrders.channelId))
     .innerJoin(warehouses, eq(warehouses.id, salesOrders.warehouseId))
     .leftJoin(customers, eq(customers.id, salesOrders.customerId))
-    .where(where.length ? and(...where) : undefined)
+    .where(and(...where))
     .orderBy(desc(salesOrders.createdAt))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
@@ -61,15 +64,16 @@ export async function listSalesOrders(filters: {
 }
 
 /** Number of orders in each status. */
-export async function countSalesOrdersByStatus() {
+export async function countSalesOrdersByStatus(companyId: string) {
   const rows = await db
     .select({ status: salesOrders.status, n: count() })
     .from(salesOrders)
+    .where(eq(salesOrders.companyId, companyId))
     .groupBy(salesOrders.status);
   return new Map(rows.map((r) => [r.status, r.n]));
 }
 
-export async function getSalesOrder(id: string) {
+export async function getSalesOrder(companyId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [order] = await db
     .select({
@@ -85,7 +89,7 @@ export async function getSalesOrder(id: string) {
     .innerJoin(salesChannels, eq(salesChannels.id, salesOrders.channelId))
     .innerJoin(warehouses, eq(warehouses.id, salesOrders.warehouseId))
     .leftJoin(customers, eq(customers.id, salesOrders.customerId))
-    .where(eq(salesOrders.id, id));
+    .where(and(eq(salesOrders.id, id), eq(salesOrders.companyId, companyId)));
   if (!order) return null;
 
   const lines = await db
@@ -117,7 +121,7 @@ export async function getSalesOrder(id: string) {
   return { ...order, lines, allocations, history };
 }
 
-export async function getSalesFormOptions() {
+export async function getSalesFormOptions(companyId: string) {
   const [channels, customerRows, warehouseRows, productRows] = await Promise.all([
     db
       .select({
@@ -128,17 +132,17 @@ export async function getSalesFormOptions() {
         defaultWarehouseId: salesChannels.defaultWarehouseId,
       })
       .from(salesChannels)
-      .where(eq(salesChannels.isActive, true))
+      .where(and(eq(salesChannels.companyId, companyId), eq(salesChannels.isActive, true)))
       .orderBy(asc(salesChannels.code)),
     db
       .select({ id: customers.id, name: customers.name, code: customers.code, type: customers.type })
       .from(customers)
-      .where(eq(customers.isActive, true))
+      .where(and(eq(customers.companyId, companyId), eq(customers.isActive, true)))
       .orderBy(asc(customers.name)),
     db
       .select({ id: warehouses.id, code: warehouses.code, name: warehouses.name })
       .from(warehouses)
-      .where(eq(warehouses.isActive, true))
+      .where(and(eq(warehouses.companyId, companyId), eq(warehouses.isActive, true)))
       .orderBy(asc(warehouses.code)),
     db
       .select({
@@ -149,7 +153,7 @@ export async function getSalesFormOptions() {
         gstRateBps: products.gstRateBps,
       })
       .from(products)
-      .where(eq(products.isActive, true))
+      .where(and(eq(products.companyId, companyId), eq(products.isActive, true)))
       .orderBy(asc(products.sku)),
   ]);
   return { channels, customers: customerRows, warehouses: warehouseRows, products: productRows };

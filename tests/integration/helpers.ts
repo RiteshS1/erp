@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { products, stockLevels, user, warehouses } from "@/db/schema";
+import type { UserActor } from "@/modules/core/actor";
 
 export async function getProduct(sku: string) {
   const [p] = await db.select().from(products).where(eq(products.sku, sku));
@@ -12,9 +13,12 @@ export async function getWarehouse(code: string) {
   return w;
 }
 
-export async function getUserId(email: string) {
-  const [u] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-  return u.id;
+export async function getActor(email: string): Promise<UserActor> {
+  const [u] = await db
+    .select({ id: user.id, companyId: user.companyId })
+    .from(user)
+    .where(eq(user.email, email));
+  return u;
 }
 
 export async function stockOf(productId: string, warehouseId: string) {

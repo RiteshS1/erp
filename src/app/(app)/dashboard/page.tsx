@@ -13,7 +13,8 @@ import {
   getSalesByChannel,
   getWorkQueue,
 } from "@/modules/dashboard/queries";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentCompany, requirePagePermission } from "@/server/session";
+import { RoleCard } from "./role-card";
 import { SalesChart } from "./sales-chart";
 import { WorkQueue } from "./work-queue";
 
@@ -21,12 +22,13 @@ export const metadata: Metadata = { title: "Today" };
 
 export default async function DashboardPage() {
   const user = await requirePagePermission("dashboard:view");
-  const [kpis, queue, days, lowStock, channels] = await Promise.all([
-    getDashboardKpis(),
-    getWorkQueue(),
-    getDailySales(),
-    getLowStock(),
-    getSalesByChannel(),
+  const [company, kpis, queue, days, lowStock, channels] = await Promise.all([
+    getCurrentCompany(),
+    getDashboardKpis(user.companyId),
+    getWorkQueue(user.companyId),
+    getDailySales(user.companyId),
+    getLowStock(user.companyId),
+    getSalesByChannel(user.companyId),
   ]);
   const maxRevenue = Math.max(1, ...channels.map((c) => c.revenue));
   const change = kpis.revenuePrevious7d
@@ -36,6 +38,10 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title="Today" description={formatDate(new Date())} />
+
+      <div className="mb-6">
+        <RoleCard key={user.role} role={user.role} company={company.name} />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">

@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { id, timestamps } from "./_helpers";
 import { user } from "./auth";
+import { companies } from "./company";
 import { products, warehouses } from "./master";
 
 /** A batch (lot) of a product with its own manufacturing and expiry dates. */
@@ -117,7 +118,10 @@ export const stockTransfers = pgTable(
   "stock_transfers",
   {
     id: id(),
-    number: text().notNull().unique(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id),
+    number: text().notNull(),
     fromWarehouseId: uuid()
       .notNull()
       .references(() => warehouses.id),
@@ -131,7 +135,10 @@ export const stockTransfers = pgTable(
     receivedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
-  (t) => [check("transfer_different_warehouses", sql`${t.fromWarehouseId} <> ${t.toWarehouseId}`)],
+  (t) => [
+    unique().on(t.companyId, t.number),
+    check("transfer_different_warehouses", sql`${t.fromWarehouseId} <> ${t.toWarehouseId}`),
+  ],
 );
 
 export const stockTransferLines = pgTable(
