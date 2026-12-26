@@ -32,6 +32,11 @@ Start here, in order:
 5. [Data-integrity patterns (and what breaks without them)](docs/learning/05-data-integrity-patterns.md)
 6. [Testing strategy](docs/learning/06-testing-strategy.md)
 
+**Preparing for an interview?** The [interview guides](docs/interview) cover Docker, PostgreSQL and SQL, ORM and
+Drizzle, CI/CD, and one click from browser to database, with questions and answers.
+
+The look and wording of the app follow the [design system](docs/design.md).
+
 Decisions are recorded as [ADRs](docs/adr), and upcoming work is in the [roadmap](docs/roadmap.md).
 The git history is meant to be read too: one task per commit, in [Conventional Commits](https://www.conventionalcommits.org) style.
 
@@ -48,7 +53,7 @@ pnpm db:seed          # demo company, users, stock
 pnpm dev              # http://localhost:3000
 ```
 
-Demo logins (password `Aurora@2026!`): `admin@`, `ops@`, `warehouse@`, `sales@`, `purchasing@`,
+On the sign-in page, click a role to open the demo as that person. Or sign in by hand (password `Aurora@2026!`): `admin@`, `ops@`, `warehouse@`, `sales@`, `purchasing@`,
 `finance@`, `viewer@` + `aurora.test`. Each role sees a different app.
 
 Push a marketplace order:
