@@ -13,7 +13,8 @@ export default async function AdjustPage() {
     <>
       <PageHeader
         title="Adjust stock"
-        description="Corrections are new ledger entries with a reason — stock is never edited in place."
+        back={{ href: "/inventory/stock", label: "Stock on hand" }}
+        guide="adjust"
       />
       <AdjustForm
         products={products}

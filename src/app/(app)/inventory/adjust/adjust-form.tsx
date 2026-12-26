@@ -3,7 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, FormError, Input, Select } from "@/components/ui/form";
+import { Field, FormError, FormSuccess, Input, Select } from "@/components/ui/form";
+import { formatDate } from "@/lib/format";
 import { adjustStockAction, batchesForAction } from "@/modules/inventory/actions";
 
 type Batch = {
@@ -56,7 +57,7 @@ export function AdjustForm({
       });
       setMsg(
         res.ok
-          ? { ok: true, text: `Adjusted by ${qty > 0 ? "+" : ""}${qty}. Recorded in the movement ledger.` }
+          ? { ok: true, text: `Adjusted by ${qty > 0 ? "+" : ""}${qty}. Recorded in the stock ledger.` }
           : { ok: false, text: res.error },
       );
       if (res.ok) {
@@ -68,21 +69,18 @@ export function AdjustForm({
 
   return (
     <form onSubmit={submit}>
-      <Card className="grid max-w-2xl grid-cols-1 gap-4 p-5 md:grid-cols-2">
-        <div className="md:col-span-2">
-          {msg &&
-            (msg.ok ? (
-              <p className="bg-ok-soft text-ok rounded-md px-3 py-2 text-sm">{msg.text}</p>
-            ) : (
-              <FormError message={msg.text} />
-            ))}
-        </div>
+      <Card className="grid max-w-3xl grid-cols-1 gap-5 p-6 md:grid-cols-2">
+        {msg && (
+          <div className="md:col-span-2">
+            {msg.ok ? <FormSuccess message={msg.text} /> : <FormError message={msg.text} />}
+          </div>
+        )}
         <Field label="Product" htmlFor="product">
           <Select id="product" value={productId} onChange={(e) => setProductId(e.target.value)} required>
-            <option value="">— Select —</option>
+            <option value="">Choose a product</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.sku} · {p.name}
+                {p.name} ({p.sku})
               </option>
             ))}
           </Select>
@@ -91,7 +89,7 @@ export function AdjustForm({
           <Select id="warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
             {warehouses.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
+                {w.name}
               </option>
             ))}
           </Select>
@@ -99,7 +97,8 @@ export function AdjustForm({
         <Field
           label="Batch"
           htmlFor="batch"
-          hint="Adjustments are always per batch, so expiry stays traceable."
+          help="batch"
+          hint={batches.length ? undefined : "Choose a product and warehouse first."}
         >
           <Select
             id="batch"
@@ -110,13 +109,13 @@ export function AdjustForm({
           >
             {batches.map((b) => (
               <option key={b.batch_id ?? "none"} value={b.batch_id ?? "none"}>
-                {b.batch_no ?? "No batch"} · on hand {b.on_hand} · reserved {b.reserved}
-                {b.expiry_date ? ` · exp ${b.expiry_date}` : ""}
+                {b.batch_no ?? "No batch"}: {b.on_hand} on hand, {b.reserved} reserved
+                {b.expiry_date ? `, expires ${formatDate(b.expiry_date)}` : ""}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Quantity (+ found / − lost)" htmlFor="qty">
+        <Field label="Change in units" htmlFor="qty" hint="Minus for lost or damaged, plus for found.">
           <Input
             id="qty"
             type="number"
@@ -130,7 +129,7 @@ export function AdjustForm({
             <Select id="reason" value={reason} onChange={(e) => setReason(e.target.value)}>
               <option>Cycle count correction</option>
               <option>Damaged in warehouse</option>
-              <option>Expired — written off</option>
+              <option>Expired, written off</option>
               <option>Found during audit</option>
               <option>Sample / promotional use</option>
             </Select>
@@ -138,7 +137,7 @@ export function AdjustForm({
         </div>
         <div className="flex justify-end md:col-span-2">
           <Button type="submit" disabled={pending || !productId || qty === 0}>
-            {pending ? "Saving…" : "Post adjustment"}
+            {pending ? "Saving" : "Post adjustment"}
           </Button>
         </div>
       </Card>

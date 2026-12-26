@@ -1,14 +1,15 @@
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/badge";
-import { Card, CardHeader, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Card, CardHeader, Fact, Facts, PageHeader } from "@/components/ui/card";
+import { StageTrack } from "@/components/ui/stage-track";
+import { Sub, Table, Td, Th } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { TRANSFER_FLOW } from "@/lib/flows";
+import { formatDate, formatDateTime, formatQty } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { getTransfer } from "@/modules/inventory/queries";
 import { requirePagePermission } from "@/server/session";
 import { TransferActions } from "./transfer-actions";
-
-const fmt = (d: Date | null) =>
-  d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 export default async function TransferPage({ params }: PageProps<"/inventory/transfers/[id]">) {
   const user = await requirePagePermission("inventory:view");
@@ -19,25 +20,26 @@ export default async function TransferPage({ params }: PageProps<"/inventory/tra
   return (
     <>
       <PageHeader
+        back={{ href: "/inventory/transfers", label: "Transfers" }}
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             {t.number} <StatusBadge status={t.status} />
           </span>
         }
-        description={`${t.from_wh} → ${t.to_wh}`}
+        description={`From ${t.from_wh} to ${t.to_wh}`}
         actions={can(user.role, "inventory:transfer") && <TransferActions id={t.id} status={t.status} />}
       />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <StageTrack flow={TRANSFER_FLOW} status={t.status} />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader
-            title={t.status === "draft" ? "Planned lines (batches chosen at dispatch)" : "Dispatched batches"}
-          />
+          <CardHeader title={t.status === "draft" ? "Planned items" : "Dispatched batches"} />
           <Table>
             <thead>
               <tr>
-                <Th>SKU</Th>
                 <Th>Product</Th>
-                <Th>Batch</Th>
+                <Th>
+                  <Term id="batch" />
+                </Th>
                 <Th>Expiry</Th>
                 <Th align="right">Qty</Th>
               </tr>
@@ -45,31 +47,29 @@ export default async function TransferPage({ params }: PageProps<"/inventory/tra
             <tbody>
               {t.lines.map((l) => (
                 <tr key={l.id}>
-                  <Td className="font-mono text-xs">{l.sku}</Td>
-                  <Td>{l.name}</Td>
-                  <Td className="font-mono text-xs">{l.batchNo ?? "—"}</Td>
-                  <Td className="text-muted">{l.expiry ?? "—"}</Td>
-                  <Td align="right">{l.qty.toLocaleString("en-IN")}</Td>
+                  <Td>
+                    <span className="font-medium">{l.name}</span>
+                    <Sub>
+                      <span className="code">{l.sku}</span>
+                    </Sub>
+                  </Td>
+                  <Td className="code">{l.batchNo ?? (t.status === "draft" ? "At dispatch" : "None")}</Td>
+                  <Td className="whitespace-nowrap">
+                    {formatDate(l.expiry, t.status === "draft" ? "At dispatch" : "None")}
+                  </Td>
+                  <Td align="right">{formatQty(l.qty)}</Td>
                 </tr>
               ))}
             </tbody>
           </Table>
         </Card>
         <Card>
-          <CardHeader title="Timeline" />
-          <dl className="grid grid-cols-2 gap-y-2 p-4 text-sm">
-            <dt className="text-muted">Created</dt>
-            <dd>{fmt(t.created_at)}</dd>
-            <dt className="text-muted">Dispatched</dt>
-            <dd>{fmt(t.dispatched_at)}</dd>
-            <dt className="text-muted">Received</dt>
-            <dd>{fmt(t.received_at)}</dd>
-          </dl>
-          {t.status === "in_transit" && (
-            <p className="bg-brand-soft text-brand-ink mx-4 mb-4 rounded-md px-3 py-2 text-xs">
-              In transit: this stock has left the source and is not yet available at the destination.
-            </p>
-          )}
+          <CardHeader title="Dates" />
+          <Facts>
+            <Fact label="Created">{formatDateTime(t.created_at)}</Fact>
+            <Fact label="Dispatched">{formatDateTime(t.dispatched_at)}</Fact>
+            <Fact label="Received">{formatDateTime(t.received_at)}</Fact>
+          </Facts>
         </Card>
       </div>
     </>
