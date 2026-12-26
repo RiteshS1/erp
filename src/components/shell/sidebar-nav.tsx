@@ -11,6 +11,7 @@ import {
   ReceiptText,
   ScrollText,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   Warehouse,
   type LucideIcon,
@@ -33,6 +34,7 @@ export const ICONS: Record<NavIcon, LucideIcon> = {
   partner: Handshake,
   channel: Store,
   audit: ShieldCheck,
+  settings: SlidersHorizontal,
 };
 
 export function SidebarNav({ groups }: { groups: NavGroup[] }) {
@@ -53,7 +55,9 @@ export function SidebarNav({ groups }: { groups: NavGroup[] }) {
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex h-8 items-center gap-2.5 rounded-md px-2.5 transition-colors duration-150",
-                      active ? "bg-mark text-ink font-semibold" : "text-muted hover:bg-sunken hover:text-ink",
+                      active
+                        ? "bg-mark text-mark-ink font-semibold"
+                        : "text-muted hover:bg-sunken hover:text-ink",
                     )}
                   >
                     <Icon size={16} strokeWidth={1.75} className="shrink-0" />

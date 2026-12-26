@@ -13,6 +13,7 @@ const VERB: Record<string, string> = {
   approve: "Approved",
   reject: "Rejected",
   receive: "Received",
+  update: "Updated",
 };
 
 export function HistoryCard({ entries }: { entries: { action: string; at: Date; actor: string | null }[] }) {

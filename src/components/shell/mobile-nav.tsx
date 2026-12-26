@@ -1,13 +1,12 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
-import { useRef } from "react";
-import { Logo } from "./logo";
+import { useRef, type ReactNode } from "react";
 import type { NavGroup } from "./nav-config";
 import { SidebarNav } from "./sidebar-nav";
 
 /** Navigation drawer for small screens. Closes on navigation or a backdrop click. */
-export function MobileNav({ groups }: { groups: NavGroup[] }) {
+export function MobileNav({ groups, brand }: { groups: NavGroup[]; brand: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -27,7 +26,7 @@ export function MobileNav({ groups }: { groups: NavGroup[] }) {
         className="bg-surface text-ink m-0 h-dvh max-h-none w-72 max-w-[85vw]"
       >
         <div className="flex h-14 items-center justify-between px-5">
-          <Logo />
+          {brand}
           <button
             type="button"
             onClick={() => ref.current?.close()}

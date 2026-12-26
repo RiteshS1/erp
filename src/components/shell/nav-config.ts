@@ -13,7 +13,8 @@ export type NavIcon =
   | "warehouse"
   | "partner"
   | "channel"
-  | "audit";
+  | "audit"
+  | "settings";
 export type NavItem = {
   href: string;
   label: string;
@@ -137,6 +138,13 @@ export const NAV: NavGroup[] = [
         purpose: "Who changed what, and when",
         icon: "audit",
         permission: "audit:view",
+      },
+      {
+        href: "/settings",
+        label: "Company settings",
+        purpose: "Name, brand colour, approval limit and people",
+        icon: "settings",
+        permission: "company:manage",
       },
     ],
   },

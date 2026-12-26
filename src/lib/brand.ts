@@ -1,3 +1,2 @@
-/** Product and demo company names. */
+/** Name of the product. Companies running on it have their own name and branding. */
 export const PRODUCT = "Godown";
-export const COMPANY = "Aurora Consumer Goods";

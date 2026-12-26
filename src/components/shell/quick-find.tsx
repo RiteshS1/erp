@@ -117,13 +117,11 @@ export function QuickFind({ groups }: { groups: NavGroup[] }) {
               onClick={() => open(h)}
               className={cn(
                 "flex cursor-pointer items-baseline justify-between gap-4 rounded-md px-3 py-2",
-                i === active && "bg-mark",
+                i === active && "bg-mark text-mark-ink",
               )}
             >
               <span className="font-medium whitespace-nowrap">{h.title}</span>
-              <span className={cn("truncate text-[13px]", i === active ? "text-ink" : "text-muted")}>
-                {h.detail}
-              </span>
+              <span className={cn("truncate text-[13px]", i !== active && "text-muted")}>{h.detail}</span>
             </li>
           ))}
           {hits.length === 0 && (
