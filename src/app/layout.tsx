@@ -8,7 +8,7 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin", "latin-
 
 export const metadata: Metadata = {
   title: { default: PRODUCT, template: `%s | ${PRODUCT}` },
-  description: "ERP for FMCG and e-commerce: buying, stock and sales across warehouses and channels",
+  description: "A customisable ERP: buying, stock and sales in one system, with roles and approvals",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

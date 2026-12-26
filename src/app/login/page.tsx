@@ -1,30 +1,48 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
 import { Logo } from "@/components/shell/logo";
-import { DEMO_PASSWORD, PRODUCTS, USERS } from "@/db/seed-data";
-import { COMPANY } from "@/lib/brand";
+import { linkClass } from "@/components/ui/button";
+import { consumerGoods } from "@/db/packs/consumer-goods";
+import { SAMPLE_COMPANY } from "@/db/seed-data";
 import { formatINR } from "@/lib/money";
-import { ROLE_LABEL } from "@/lib/rbac";
+import { ROLE_LABEL, ROLES } from "@/lib/rbac";
+import { enterSampleCompanyAction, switchRoleAction } from "@/modules/company/actions";
+import { getRememberedCompany } from "@/modules/company/queries";
 import { LoginForm } from "./login-form";
+import { RoleButtons } from "./role-buttons";
 
 export const metadata: Metadata = { title: "Sign in" };
+
+const roles = ROLES.map((id) => ({ id, label: ROLE_LABEL[id] }));
 
 export default function LoginPage() {
   return (
     <main className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="bg-surface flex flex-col px-6 py-8 sm:px-12">
-        <Logo />
+        <Link href="/" aria-label="Home" className="self-start">
+          <Logo />
+        </Link>
         <div className="my-auto w-full max-w-sm py-12">
-          <h1 className="text-3xl leading-10 font-semibold font-stretch-semi-expanded">
-            Buying, stock and sales for {COMPANY}
-          </h1>
-          <p className="text-muted mt-3 mb-8 leading-6">
-            A demo ERP for a consumer goods company with five warehouses and six sales channels. All data is
-            made up.
+          <h1 className="mb-6 text-3xl leading-10 font-semibold font-stretch-semi-expanded">Sign in</h1>
+          <LoginForm />
+          <Suspense>
+            <RememberedCompany />
+          </Suspense>
+          <section className="border-line mt-8 border-t pt-6">
+            <h2 className="font-semibold">Look around {SAMPLE_COMPANY.name}</h2>
+            <p className="text-muted mt-1 leading-5">
+              The sample company sells snacks, drinks and home care. Each role sees different screens and
+              buttons.
+            </p>
+            <RoleButtons roles={roles} enter={enterSampleCompanyAction} />
+          </section>
+          <p className="text-muted mt-8">
+            Prefer your own name on it?{" "}
+            <Link href="/setup" className={`${linkClass} text-ink`}>
+              Set up a company
+            </Link>
           </p>
-          <LoginForm
-            password={DEMO_PASSWORD}
-            demoUsers={USERS.map((u) => ({ email: u.email, role: ROLE_LABEL[u.role] }))}
-          />
         </div>
       </div>
       <div className="bg-mark hidden items-center justify-center p-12 lg:flex" aria-hidden="true">
@@ -34,9 +52,22 @@ export default function LoginPage() {
   );
 }
 
+/** The company this browser created earlier, if any. */
+async function RememberedCompany() {
+  const company = await getRememberedCompany();
+  if (!company) return null;
+  return (
+    <section className="border-line mt-8 border-t pt-6">
+      <h2 className="font-semibold">Return to {company.name}</h2>
+      <p className="text-muted mt-1 leading-5">The company you set up in this browser.</p>
+      <RoleButtons roles={roles} enter={switchRoleAction} />
+    </section>
+  );
+}
+
 /** Carton label illustration built from a product in the demo data. */
 function CartonLabel() {
-  const p = PRODUCTS[0];
+  const p = consumerGoods.products[0];
   const rows = [
     ["SKU", p.sku],
     ["HSN", p.hsnCode],
