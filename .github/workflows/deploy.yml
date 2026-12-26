@@ -1,16 +1,10 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# CD — Continuous Deployment
-# Runs only AFTER the CI workflow succeeds on main. Order matters:
-#   1. migrate the production database (schema change goes first)
-#   2. build the app
-#   3. deploy it to Vercel
-# Migrations must be BACKWARD-COMPATIBLE (expand -> migrate -> contract), because
-# for a short window the OLD app version runs against the NEW schema.
+# Production deployment: runs after CI succeeds on main.
 #
-# Until you add the secrets below, this workflow skips itself instead of failing.
-# Setup steps: docs/learning/04-deployment.md
-#   Repo secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, PRODUCTION_DATABASE_URL
-# ─────────────────────────────────────────────────────────────────────────────
+# Order: apply migrations, build, deploy to Vercel. Migrations must be backward compatible,
+# because the previous version of the application serves traffic until the deploy completes.
+#
+# Required secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, PRODUCTION_DATABASE_URL.
+# The job is skipped while they are not configured.
 name: Deploy
 
 on:
@@ -20,7 +14,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Never run two production deploys at once; queue them instead of cancelling.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -34,8 +27,6 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # A GitHub "Environment" can require a manual approval, restrict which
-    # branches deploy, and holds production-only secrets.
     environment:
       name: production
     env:
@@ -48,7 +39,7 @@ jobs:
           HAS_TOKEN: ${{ secrets.VERCEL_TOKEN != '' && secrets.PRODUCTION_DATABASE_URL != '' }}
         run: |
           if [ "$HAS_TOKEN" != "true" ]; then
-            echo "::notice::Deployment secrets not set yet — skipping. See docs/learning/04-deployment.md"
+            echo "::notice::Deployment secrets are not configured; skipping."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -57,7 +48,6 @@ jobs:
       - uses: actions/checkout@v7
         if: steps.configured.outputs.ready == 'true'
         with:
-          # deploy exactly the commit CI tested, not whatever main is now
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: pnpm/action-setup@v6
         if: steps.configured.outputs.ready == 'true'
