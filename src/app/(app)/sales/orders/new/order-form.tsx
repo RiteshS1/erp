@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -47,10 +48,10 @@ export function OrderForm({ options }: { options: Options }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form onSubmit={submit} className="flex max-w-5xl flex-col gap-6">
       <FormError message={error} />
       <Card className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
-        <Field label="Channel" htmlFor="channel">
+        <Field label="Channel" htmlFor="channel" help="channel">
           <Select
             id="channel"
             value={channelId}
@@ -61,14 +62,14 @@ export function OrderForm({ options }: { options: Options }) {
           >
             {options.channels.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.code} — {c.name}
+                {c.name}
               </option>
             ))}
           </Select>
         </Field>
         <Field label={channel?.type === "b2b" ? "Customer (required)" : "Customer"} htmlFor="customer">
           <Select id="customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">— Select —</option>
+            <option value="">Choose a customer</option>
             {options.customers.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.code})
@@ -76,11 +77,11 @@ export function OrderForm({ options }: { options: Options }) {
             ))}
           </Select>
         </Field>
-        <Field label="Fulfil from" htmlFor="warehouse">
+        <Field label="Ships from" htmlFor="warehouse">
           <Select id="warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
             {options.warehouses.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
+                {w.name}
               </option>
             ))}
           </Select>
@@ -89,7 +90,7 @@ export function OrderForm({ options }: { options: Options }) {
 
       <Card>
         <CardHeader
-          title="Lines"
+          title="Items"
           action={
             <Button
               type="button"
@@ -97,11 +98,16 @@ export function OrderForm({ options }: { options: Options }) {
               size="sm"
               onClick={() => setLines([...lines, { productId: "", qty: 1 }])}
             >
-              Add line
+              Add item
             </Button>
           }
         />
         <div className="flex flex-col gap-2 p-4">
+          <div className="text-muted grid grid-cols-12 gap-2 text-[13px]" aria-hidden="true">
+            <span className="col-span-7">Product</span>
+            <span className="col-span-2">Units</span>
+            <span className="col-span-2 text-right">Amount</span>
+          </div>
           {lines.map((l, i) => {
             const p = productById.get(l.productId);
             return (
@@ -114,10 +120,10 @@ export function OrderForm({ options }: { options: Options }) {
                     setLines(lines.map((x, j) => (j === i ? { ...x, productId: e.target.value } : x)))
                   }
                 >
-                  <option value="">— Product —</option>
+                  <option value="">Choose a product</option>
                   {options.products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.sku} · {p.name}
+                      {p.name} ({p.sku})
                     </option>
                   ))}
                 </Select>
@@ -134,15 +140,15 @@ export function OrderForm({ options }: { options: Options }) {
                   }
                 />
                 <div className="text-muted col-span-2 text-right text-sm tabular-nums">
-                  {p ? formatINR(p.sellingPrice * l.qty) : "—"}
+                  {p && formatINR(p.sellingPrice * l.qty)}
                 </div>
                 <button
                   type="button"
                   aria-label={`Remove line ${i + 1}`}
-                  className="text-faint hover:text-bad col-span-1 text-sm"
+                  className="text-faint hover:text-bad col-span-1 grid h-9 place-items-center"
                   onClick={() => setLines(lines.length > 1 ? lines.filter((_, j) => j !== i) : lines)}
                 >
-                  ✕
+                  <Trash2 size={16} strokeWidth={1.75} />
                 </button>
               </div>
             );
@@ -158,10 +164,11 @@ export function OrderForm({ options }: { options: Options }) {
 
       <div className="flex items-center justify-end gap-4">
         <span className="text-muted text-sm">
-          Estimated total incl. GST: <span className="text-ink font-semibold">{formatINR(estimate)}</span>
+          Estimated total with GST{" "}
+          <span className="text-ink ml-1 text-lg font-semibold">{formatINR(estimate)}</span>
         </span>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save as draft"}
+          {pending ? "Saving" : "Save as draft"}
         </Button>
       </div>
     </form>

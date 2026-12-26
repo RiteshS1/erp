@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/badge";
-import { Card, CardHeader, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Card, CardHeader, Fact, Facts, PageHeader } from "@/components/ui/card";
+import { HistoryCard } from "@/components/ui/history";
+import { StageTrack } from "@/components/ui/stage-track";
+import { Sub, Table, Td, Th, TotalRow } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { SALES_FLOW } from "@/lib/flows";
+import { formatDate, formatQty } from "@/lib/format";
 import { formatINR } from "@/lib/money";
 import { can } from "@/lib/rbac";
 import { getSalesOrder } from "@/modules/sales/queries";
@@ -33,26 +38,29 @@ export default async function SalesOrderPage({ params }: PageProps<"/sales/order
   return (
     <>
       <PageHeader
+        back={{ href: "/sales/orders", label: "Sales orders" }}
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             {order.number} <StatusBadge status={order.status} />
           </span>
         }
-        description={`${data.channelName}${order.externalRef ? ` · ref ${order.externalRef}` : ""} · ordered ${order.orderDate}`}
+        description={`${data.customerName ?? order.shipTo?.name ?? "Walk-in customer"}, ordered ${formatDate(order.orderDate)}`}
         actions={<OrderActions orderId={order.id} actions={actions} />}
       />
+      <StageTrack flow={SALES_FLOW} status={order.status} />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="Lines" />
+          <CardHeader title="Items" />
           <Table>
             <thead>
               <tr>
-                <Th>SKU</Th>
                 <Th>Product</Th>
                 <Th align="right">Qty</Th>
                 <Th align="right">Rate</Th>
-                <Th align="right">GST</Th>
+                <Th align="right">
+                  <Term id="gst" />
+                </Th>
                 <Th align="right">Amount</Th>
               </tr>
             </thead>
@@ -61,21 +69,27 @@ export default async function SalesOrderPage({ params }: PageProps<"/sales/order
                 const allocs = allocations.filter((a) => a.orderLineId === line.id);
                 return (
                   <tr key={line.id}>
-                    <Td className="font-mono text-xs">{sku}</Td>
                     <Td>
-                      {name}
-                      <div className="text-faint text-[11px]">HSN {hsn}</div>
+                      <span className="font-medium">{name}</span>
+                      <Sub>
+                        <span className="code">{sku}</span>, HSN {hsn}
+                      </Sub>
                       {allocs.length > 0 && (
-                        <div className="mt-1 flex flex-wrap gap-1">
+                        <ul className="bg-canvas mt-2 rounded px-3 py-2 text-xs leading-5">
+                          <li className="text-muted">
+                            Pick from (<Term id="fefo">soonest expiry first</Term>)
+                          </li>
                           {allocs.map((a, i) => (
-                            <span key={i} className="bg-sunken text-muted rounded px-1.5 py-0.5 text-[11px]">
-                              {a.batchNo ?? "—"} · {a.qty} · exp {a.expiryDate ?? "n/a"}
-                            </span>
+                            <li key={i}>
+                              <span className="code font-medium">{a.batchNo ?? "No batch"}</span>,{" "}
+                              {formatQty(a.qty)} units
+                              {a.expiryDate && `, expires ${formatDate(a.expiryDate)}`}
+                            </li>
                           ))}
-                        </div>
+                        </ul>
                       )}
                     </Td>
-                    <Td align="right">{line.qty.toLocaleString("en-IN")}</Td>
+                    <Td align="right">{formatQty(line.qty)}</Td>
                     <Td align="right">{formatINR(line.unitPrice)}</Td>
                     <Td align="right">{line.gstRateBps / 100}%</Td>
                     <Td align="right">{formatINR(line.lineTotal)}</Td>
@@ -84,74 +98,44 @@ export default async function SalesOrderPage({ params }: PageProps<"/sales/order
               })}
             </tbody>
             <tfoot>
-              <tr>
-                <Td colSpan={5} align="right" className="text-muted">
-                  Taxable value
-                </Td>
-                <Td align="right">{formatINR(order.subtotal)}</Td>
-              </tr>
-              <tr>
-                <Td colSpan={5} align="right" className="text-muted">
-                  {intraState ? "CGST + SGST" : "IGST"}
-                </Td>
-                <Td align="right">{formatINR(order.taxTotal)}</Td>
-              </tr>
-              <tr>
-                <Td colSpan={5} align="right" className="font-semibold">
-                  Grand total
-                </Td>
-                <Td align="right" className="font-semibold">
-                  {formatINR(order.grandTotal)}
-                </Td>
-              </tr>
+              <TotalRow span={4} label="Before tax" value={formatINR(order.subtotal)} />
+              <TotalRow
+                span={4}
+                label={<Term id={intraState ? "cgstSgst" : "igst"} />}
+                value={formatINR(order.taxTotal)}
+              />
+              <TotalRow span={4} strong label="Total" value={formatINR(order.grandTotal)} />
             </tfoot>
           </Table>
         </Card>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           <Card>
             <CardHeader title="Details" />
-            <dl className="grid grid-cols-3 gap-x-3 gap-y-2 p-4 text-sm">
-              <dt className="text-muted">Customer</dt>
-              <dd className="col-span-2">{data.customerName ?? order.shipTo?.name ?? "—"}</dd>
+            <Facts>
+              <Fact label={<Term id="channel">Channel</Term>}>{data.channelName}</Fact>
+              {order.externalRef && (
+                <Fact label={<Term id="externalRef">Reference</Term>}>
+                  <span className="code">{order.externalRef}</span>
+                </Fact>
+              )}
               {data.customerGstin && (
-                <>
-                  <dt className="text-muted">GSTIN</dt>
-                  <dd className="col-span-2 font-mono text-xs">{data.customerGstin}</dd>
-                </>
+                <Fact label={<Term id="gstin" />}>
+                  <span className="code">{data.customerGstin}</span>
+                </Fact>
               )}
-              <dt className="text-muted">Fulfil from</dt>
-              <dd className="col-span-2">{data.warehouseName}</dd>
-              <dt className="text-muted">Place of supply</dt>
-              <dd className="col-span-2">
-                State {order.placeOfSupply} ({intraState ? "intra-state" : "inter-state"})
-              </dd>
+              <Fact label="Ships from">{data.warehouseName}</Fact>
               {order.shipTo && (
-                <>
-                  <dt className="text-muted">Ship to</dt>
-                  <dd className="col-span-2">
-                    {order.shipTo.line1}, {order.shipTo.city} {order.shipTo.pincode}
-                  </dd>
-                </>
+                <Fact label="Ships to">
+                  {order.shipTo.line1}, {order.shipTo.city} {order.shipTo.pincode}
+                </Fact>
               )}
-            </dl>
+              <Fact label={<Term id="placeOfSupply" />}>
+                State {order.placeOfSupply}, {intraState ? "same as" : "different from"} the warehouse
+              </Fact>
+            </Facts>
           </Card>
-          <Card>
-            <CardHeader title="History" />
-            <ol className="flex flex-col gap-2.5 p-4 text-sm">
-              {history.map((h, i) => (
-                <li key={i} className="flex justify-between gap-2">
-                  <span>
-                    <span className="font-medium">{h.action.split(".")[1]}</span>{" "}
-                    <span className="text-muted">by {h.actor ?? "system"}</span>
-                  </span>
-                  <time className="text-faint text-xs">
-                    {h.at.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                  </time>
-                </li>
-              ))}
-            </ol>
-          </Card>
+          <HistoryCard entries={history} />
         </div>
       </div>
     </>

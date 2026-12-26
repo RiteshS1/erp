@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   auditLogs,
@@ -13,11 +13,13 @@ import {
   user,
   warehouses,
 } from "@/db/schema";
+import { containsPattern } from "@/lib/like";
 import type { SalesOrderStatus } from "./state";
 
 export async function listSalesOrders(filters: {
   status?: SalesOrderStatus;
   channel?: string;
+  q?: string;
   page?: number;
 }) {
   const pageSize = 25;
@@ -25,6 +27,12 @@ export async function listSalesOrders(filters: {
   const where: SQL[] = [];
   if (filters.status) where.push(eq(salesOrders.status, filters.status));
   if (filters.channel) where.push(eq(salesChannels.code, filters.channel));
+  if (filters.q?.trim()) {
+    const like = containsPattern(filters.q);
+    where.push(
+      or(ilike(salesOrders.number, like), ilike(salesOrders.externalRef, like), ilike(customers.name, like))!,
+    );
+  }
 
   // Pagination is mandatory in an ERP: a busy D2C channel creates thousands of orders a day.
   const rows = await db
@@ -50,6 +58,15 @@ export async function listSalesOrders(filters: {
     .offset((page - 1) * pageSize);
 
   return { rows, total: rows[0]?.total ?? 0, page, pageSize };
+}
+
+/** How many orders sit in each status, for the tabs. GROUP BY: one query, not six. */
+export async function countSalesOrdersByStatus() {
+  const rows = await db
+    .select({ status: salesOrders.status, n: count() })
+    .from(salesOrders)
+    .groupBy(salesOrders.status);
+  return new Map(rows.map((r) => [r.status, r.n]));
 }
 
 export async function getSalesOrder(id: string) {
