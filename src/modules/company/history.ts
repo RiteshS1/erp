@@ -1,12 +1,11 @@
-/**
- * Generates demo order history and open purchase orders through the application services,
- * so that demo records follow the same rules as real ones. Output is deterministic.
- */
 import { eq, sql } from "drizzle-orm";
-import { db } from "@/db";
+import type { Tx } from "@/db";
 import * as s from "@/db/schema";
 import type { ShipTo } from "@/db/schema";
+import type { IndustryPack } from "@/db/packs/types";
 import { DomainError } from "@/lib/errors";
+import type { Role } from "@/lib/rbac";
+import type { Actor, UserActor } from "@/modules/core/actor";
 import { createPurchaseOrder, submitPurchaseOrder } from "@/modules/purchasing/service";
 import {
   confirmSalesOrder,
@@ -16,6 +15,11 @@ import {
   shipSalesOrder,
 } from "@/modules/sales/service";
 
+/**
+ * Demo trading history, produced through the application services so that generated records
+ * follow the same rules as real ones. Deterministic for a given template and date. Each
+ * order runs in its own savepoint; one that cannot be fulfilled is skipped.
+ */
 function prng(seed: number) {
   return () => {
     seed = (seed * 1664525 + 1013904223) % 2 ** 32;
@@ -31,24 +35,32 @@ const CITIES: ShipTo[] = [
   { name: "Priya Nair", line1: "3 Banjara Hills", city: "Hyderabad", stateCode: "36", pincode: "500034" },
 ];
 
-export async function seedHistory(opts: { days?: number } = {}) {
-  const days = opts.days ?? 45;
+/** Generate orders for the past `days`, and the open purchase orders of the template. */
+export async function generateHistory(
+  db: Tx,
+  opts: { companyId: string; actors: Record<Role, UserActor>; pack: IndustryPack; days: number },
+) {
+  const { companyId, actors, days } = opts;
+  const system: Actor = { id: null, companyId };
   const rand = prng(2026);
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
   const int = (a: number, b: number) => a + Math.floor(rand() * (b - a + 1));
 
-  const users = Object.fromEntries(
-    (await db.select().from(s.user)).map((u) => [u.email.split("@")[0], u.id]),
+  const byCode = <T extends { code: string }>(rows: T[]) => Object.fromEntries(rows.map((r) => [r.code, r]));
+  const channels = byCode(
+    await db.select().from(s.salesChannels).where(eq(s.salesChannels.companyId, companyId)),
   );
-  const channels = Object.fromEntries((await db.select().from(s.salesChannels)).map((c) => [c.code, c]));
-  const customers = await db.select().from(s.customers);
-  const products = await db.select().from(s.products);
-  const suppliers = Object.fromEntries((await db.select().from(s.suppliers)).map((x) => [x.code, x]));
-  const warehouses = Object.fromEntries((await db.select().from(s.warehouses)).map((w) => [w.code, w]));
+  const customers = await db.select().from(s.customers).where(eq(s.customers.companyId, companyId));
+  const products = await db.select().from(s.products).where(eq(s.products.companyId, companyId));
+  const suppliers = byCode(await db.select().from(s.suppliers).where(eq(s.suppliers.companyId, companyId)));
+  const warehouses = byCode(
+    await db.select().from(s.warehouses).where(eq(s.warehouses.companyId, companyId)),
+  );
 
   /* Relative share of orders per channel. */
   const mix = ["GT", "GT", "GT", "MT", "MT", "D2C", "D2C", "AMZ", "AMZ", "AMZ", "FLK", "FLK", "POS", "POS"];
   let created = 0;
+  let skipped = 0;
 
   for (let d = days; d >= 0; d--) {
     const date = new Date(Date.now() - d * 86_400_000);
@@ -83,13 +95,13 @@ export async function seedHistory(opts: { days?: number } = {}) {
                 ? `${code}-${iso.replaceAll("-", "")}-${n}`
                 : null,
             lines,
-            actorId: b2b ? users.sales : null,
+            actor: b2b ? actors.sales : system,
           });
           /* The age of an order determines how far it has progressed. */
-          if (!(d === 0 && n % 3 === 0)) await confirmSalesOrder(tx, order.id, users.sales, iso);
-          if (d >= 1 || (d === 0 && n % 3 === 2)) await packSalesOrder(tx, order.id, users.warehouse);
-          if (d >= 1) await shipSalesOrder(tx, order.id, users.warehouse);
-          if (d >= 3) await deliverSalesOrder(tx, order.id, users.warehouse);
+          if (!(d === 0 && n % 3 === 0)) await confirmSalesOrder(tx, order.id, actors.sales, iso);
+          if (d >= 1 || (d === 0 && n % 3 === 2)) await packSalesOrder(tx, order.id, actors.warehouse);
+          if (d >= 1) await shipSalesOrder(tx, order.id, actors.warehouse);
+          if (d >= 3) await deliverSalesOrder(tx, order.id, actors.warehouse);
           const ts = new Date(`${iso}T${String(9 + n).padStart(2, "0")}:15:00+05:30`);
           await tx
             .update(s.salesOrders)
@@ -104,34 +116,22 @@ export async function seedHistory(opts: { days?: number } = {}) {
         });
         created++;
       } catch (err) {
-        if (!(err instanceof DomainError)) throw err; /* insufficient stock: skip this order */
+        if (!(err instanceof DomainError)) throw err;
+        skipped++; /* insufficient stock */
       }
     }
   }
 
-  /* Open purchase orders: one awaiting approval, one awaiting delivery. */
-  await db.transaction(async (tx) => {
-    const cola = products.find((p) => p.sku === "BEV-COLA-750")!;
-    const big = await createPurchaseOrder(tx, {
-      supplierId: suppliers["SUP-FZB"].id,
-      warehouseId: warehouses["BHW-DC"].id,
-      lines: [{ productId: cola.id, qty: 4800 }],
-      actorId: users.purchasing,
+  const productId = Object.fromEntries(products.map((p) => [p.sku, p.id]));
+  for (const po of opts.pack.openPurchases) {
+    const draft = await createPurchaseOrder(db, {
+      supplierId: suppliers[po.supplier].id,
+      warehouseId: warehouses[po.warehouse].id,
+      lines: po.lines.map((l) => ({ productId: productId[l.sku], qty: l.qty })),
+      actor: actors.purchasing,
     });
-    await submitPurchaseOrder(tx, big.id, users.purchasing);
-    const soap = products.find((p) => p.sku === "PC-SOAP-100")!;
-    const paste = products.find((p) => p.sku === "PC-PASTE-150")!;
-    const small = await createPurchaseOrder(tx, {
-      supplierId: suppliers["SUP-PLH"].id,
-      warehouseId: warehouses["BLR-RDC"].id,
-      lines: [
-        { productId: soap.id, qty: 720 },
-        { productId: paste.id, qty: 480 },
-      ],
-      actorId: users.purchasing,
-    });
-    await submitPurchaseOrder(tx, small.id, users.purchasing);
-  });
+    await submitPurchaseOrder(db, draft.id, actors.purchasing);
+  }
 
-  return { orders: created };
+  return { created, skipped };
 }

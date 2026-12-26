@@ -1,0 +1,126 @@
+import { customers, product, supplier } from "./helpers";
+import type { IndustryPack } from "./types";
+
+/** Fashion: one SKU per size and colour, dye lots, no expiry. */
+export const fashion: IndustryPack = {
+  minimumStock: 80,
+  products: [
+    product("SHT-LIN-WHT-M", "Linen Shirt, white, M", "Indigo Lane", "Shirts", {
+      hsn: "6205",
+      gst: 5,
+      perCase: 24,
+      mrp: 1899,
+      sell: 1240,
+      cost: 690,
+      reorder: 96,
+    }),
+    product("SHT-LIN-WHT-L", "Linen Shirt, white, L", "Indigo Lane", "Shirts", {
+      hsn: "6205",
+      gst: 5,
+      perCase: 24,
+      mrp: 1899,
+      sell: 1240,
+      cost: 690,
+      reorder: 96,
+    }),
+    product("KUR-HND-IND-M", "Handloom Kurta, indigo, M", "Tana Bana", "Kurtas", {
+      hsn: "6204",
+      gst: 5,
+      perCase: 20,
+      mrp: 2199,
+      sell: 1480,
+      cost: 860,
+      reorder: 80,
+    }),
+    product("KUR-HND-IND-L", "Handloom Kurta, indigo, L", "Tana Bana", "Kurtas", {
+      hsn: "6204",
+      gst: 5,
+      perCase: 20,
+      mrp: 2199,
+      sell: 1480,
+      cost: 860,
+      reorder: 80,
+    }),
+    product("JNS-SLM-BLU-32", "Slim Jeans, dark blue, 32", "Indigo Lane", "Trousers", {
+      hsn: "6203",
+      gst: 5,
+      perCase: 20,
+      mrp: 2399,
+      sell: 1590,
+      cost: 910,
+      reorder: 100,
+    }),
+    product("JNS-SLM-BLU-34", "Slim Jeans, dark blue, 34", "Indigo Lane", "Trousers", {
+      hsn: "6203",
+      gst: 5,
+      perCase: 20,
+      mrp: 2399,
+      sell: 1590,
+      cost: 910,
+      reorder: 100,
+    }),
+    product("TEE-CTN-BLK-M", "Cotton T-shirt, black, M", "Indigo Lane", "T-shirts", {
+      hsn: "6109",
+      gst: 5,
+      perCase: 48,
+      mrp: 799,
+      sell: 490,
+      cost: 240,
+      reorder: 240,
+    }),
+    product("DRS-WRP-RST-S", "Wrap Dress, rust, S", "Tana Bana", "Dresses", {
+      hsn: "6204",
+      gst: 18,
+      perCase: 12,
+      mrp: 3499,
+      sell: 2620,
+      cost: 1450,
+      reorder: 36,
+    }),
+    product("SNK-CNV-WHT-8", "Canvas Sneakers, white, size 8", "Padchinh", "Footwear", {
+      hsn: "6404",
+      gst: 5,
+      perCase: 12,
+      mrp: 2299,
+      sell: 1540,
+      cost: 880,
+      reorder: 48,
+    }),
+    product("STL-WOL-GRY", "Wool Stole, grey", "Tana Bana", "Accessories", {
+      hsn: "6214",
+      gst: 5,
+      perCase: 30,
+      mrp: 1599,
+      sell: 1020,
+      cost: 560,
+      reorder: 60,
+    }),
+  ],
+  suppliers: [
+    supplier("SUP-TPR", "Tiruppur Knit House", "33", 45),
+    supplier("SUP-TNB", "Tana Bana Handlooms", "08", 30),
+    supplier("SUP-PAD", "Padchinh Footwear", "09", 45),
+  ],
+  customers: customers(
+    [
+      ["Rang Boutiques Collective", "08"],
+      ["Western Apparel Agency", "27"],
+      ["Lajpat Garment Traders", "07"],
+    ],
+    [
+      ["Vastra Department Stores", "27"],
+      ["Mall & Main Fashion", "29"],
+    ],
+  ),
+  openPurchases: [
+    {
+      supplier: "SUP-TPR",
+      warehouse: "BHW-DC",
+      lines: [
+        { sku: "JNS-SLM-BLU-32", qty: 200 },
+        { sku: "TEE-CTN-BLK-M", qty: 480 },
+      ],
+    },
+    { supplier: "SUP-PAD", warehouse: "BLR-RDC", lines: [{ sku: "SNK-CNV-WHT-8", qty: 96 }] },
+  ],
+};

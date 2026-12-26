@@ -1,21 +1,8 @@
-/** Resets a non-production database and loads the demo company. */
-import { createHash } from "node:crypto";
-import { hashPassword } from "better-auth/crypto";
+/** Resets a non-production database and loads the sample company. */
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import * as s from "@/db/schema";
-import { getOrCreateBatch, moveStock } from "@/modules/inventory/service";
-import { seedHistory } from "./seed-history";
-import {
-  CHANNELS,
-  CUSTOMERS,
-  DEMO_CHANNEL_API_KEY,
-  DEMO_PASSWORD,
-  PRODUCTS,
-  SUPPLIERS,
-  USERS,
-  WAREHOUSES,
-} from "./seed-data";
+import { provisionCompany } from "@/modules/company/provision";
+import { SAMPLE_COMPANY } from "./seed-data";
 
 export async function seed(opts: { history?: boolean } = {}) {
   if (process.env.NODE_ENV === "production" || /prod/i.test(process.env.DATABASE_URL ?? "")) {
@@ -31,102 +18,19 @@ export async function seed(opts: { history?: boolean } = {}) {
     );
   }
 
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
-  for (const u of USERS) {
-    const id = crypto.randomUUID();
-    await db.insert(s.user).values({ id, name: u.name, email: u.email, role: u.role, emailVerified: true });
-    await db.insert(s.account).values({
-      id: crypto.randomUUID(),
-      accountId: id,
-      providerId: "credential",
-      userId: id,
-      password: passwordHash,
-    });
-  }
-  const [admin] = await db
-    .select({ id: s.user.id })
-    .from(s.user)
-    .where(sql`${s.user.email} = 'admin@aurora.test'`);
-
-  const warehouses = await db
-    .insert(s.warehouses)
-    .values([...WAREHOUSES])
-    .returning();
-  const whByCode = Object.fromEntries(warehouses.map((w) => [w.code, w]));
-
-  const products = await db
-    .insert(s.products)
-    .values(PRODUCTS.map((p, i) => ({ ...p, barcode: `890${String(1000000000 + i).slice(1)}` })))
-    .returning();
-
-  await db.insert(s.suppliers).values([...SUPPLIERS]);
-  await db.insert(s.customers).values([...CUSTOMERS]);
-  await db.insert(s.salesChannels).values(
-    CHANNELS.map((c) => ({
-      code: c.code,
-      name: c.name,
-      type: c.type,
-      defaultWarehouseId: whByCode[c.warehouse].id,
-      apiKeyHash: c.code === "AMZ" ? createHash("sha256").update(DEMO_CHANNEL_API_KEY).digest("hex") : null,
-    })),
+  return db.transaction((tx) =>
+    provisionCompany(tx, {
+      ...SAMPLE_COMPANY,
+      industry: "consumer_goods",
+      historyDays: opts.history === false ? 0 : 45,
+    }),
   );
-
-  /*
-   * Opening stock: two batches per product at the central warehouse, smaller
-   * quantities elsewhere, with some products below their reorder point.
-   */
-  const today = new Date();
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
-
-  await db.transaction(async (tx) => {
-    for (const [i, p] of products.entries()) {
-      const life = p.shelfLifeDays ?? 3650;
-      const batchA = await getOrCreateBatch(tx, {
-        productId: p.id,
-        batchNo: `B${2600 + i}A`,
-        mfgDate: iso(addDays(today, -Math.floor(life * 0.6))),
-        expiryDate: p.shelfLifeDays ? iso(addDays(today, Math.floor(life * 0.4))) : null,
-      });
-      const batchB = await getOrCreateBatch(tx, {
-        productId: p.id,
-        batchNo: `B${2600 + i}B`,
-        mfgDate: iso(addDays(today, -10)),
-        expiryDate: p.shelfLifeDays ? iso(addDays(today, life - 10)) : null,
-      });
-      const base = Math.max(p.reorderPoint, 500);
-      const plan: [string, string, number][] = [
-        ["BHW-DC", batchA, base],
-        ["BHW-DC", batchB, base * 3],
-        ["DEL-RDC", batchB, Math.round(base * 0.8)],
-        ["BLR-RDC", batchB, i % 4 === 0 ? Math.round(p.reorderPoint * 0.3) : base],
-        ["MUM-DS1", batchB, 60 + i * 5],
-        ["PUN-ST1", batchB, 40 + i * 3],
-      ];
-      for (const [code, batchId, qty] of plan) {
-        await moveStock(tx, {
-          productId: p.id,
-          warehouseId: whByCode[code].id,
-          batchId,
-          qty,
-          type: "receipt",
-          refType: "opening_balance",
-          reason: "Opening balance",
-          actorId: admin.id,
-        });
-      }
-    }
-  });
-
-  const history = opts.history === false ? { orders: 0 } : await seedHistory();
-
-  return { users: USERS.length, products: products.length, warehouses: warehouses.length, ...history };
 }
 
 if (process.argv[1]?.endsWith("seed.ts")) {
   seed()
-    .then((r) => {
-      console.log("✅ Seeded", r);
+    .then(({ company, orders, products }) => {
+      console.log(`Seeded ${company.name}: ${products} products, ${orders} orders`);
       process.exit(0);
     })
     .catch((e) => {
