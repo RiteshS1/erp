@@ -6,6 +6,15 @@ import { audit } from "@/modules/core/audit";
 import { nextDocumentNumber } from "@/modules/core/numbering";
 import { allocateFefo, type Allocation } from "./fefo";
 
+/**
+ * STOCK RULES. No other module writes to the stock tables.
+ *
+ * Two numbers matter: `on_hand` is what is in the building, `reserved` is what is promised.
+ * What can be sold is the difference. Two problems are solved here:
+ *  - History: each change adds a line to the ledger (moveStock).
+ *  - Races: rows are locked before they are read, so a carton is never promised twice (reserveFefo).
+ * Interview guide: docs/interview/02-postgres-and-sql.md
+ */
 type MovementType = (typeof stockMovements.$inferInsert)["type"];
 
 export type MoveStockInput = {

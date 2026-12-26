@@ -5,7 +5,8 @@
 #
 # Jobs run IN PARALLEL on separate fresh VMs (runners). The fast `quality` job
 # fails in ~1 min on a lint error, without waiting for the slower E2E job.
-# Read docs/learning/03-ci-cd-github-actions.md for a line-by-line explanation.
+# Line by line: docs/learning/03-ci-cd-github-actions.md
+# Interview guide: docs/interview/04-ci-cd.md
 # ─────────────────────────────────────────────────────────────────────────────
 name: CI
 

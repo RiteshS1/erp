@@ -18,6 +18,17 @@ import { moveStock, releaseReservation, reserveFefo } from "@/modules/inventory/
 import { calculateDocument } from "@/modules/tax/gst";
 import { canTransition, nextStatus, type SalesOrderAction, type SalesOrderStatus } from "./state";
 
+/**
+ * SALES RULES. Everything that may happen to a sales order happens in this file,
+ * whether the request came from a person, the Amazon webhook or the demo seed.
+ *
+ * Three habits to notice:
+ *  - Every function takes `tx`, an open transaction. The caller opens it, so creating
+ *    and confirming can be one all-or-nothing unit.
+ *  - The order row is locked (`lockOrder`) before its status is checked. Otherwise two
+ *    people could both see "packed" and both ship it.
+ *  - Failures the user can understand are thrown as DomainError; the throw undoes everything.
+ */
 export type CreateSalesOrderInput = {
   channelId: string;
   customerId?: string | null;

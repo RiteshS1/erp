@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { batches, products, stockMovements, stockTransferLines, user, warehouses } from "@/db/schema";
 
+/** READS for the inventory screens. Totals are added up by Postgres, not in JavaScript. */
 export async function listWarehouses() {
   return db.select().from(warehouses).orderBy(asc(warehouses.code));
 }
