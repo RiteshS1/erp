@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Badge } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Sub, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
 import { formatINR } from "@/lib/money";
 import { listProducts } from "@/modules/master/queries";
 import { requirePagePermission } from "@/server/session";
@@ -13,47 +13,50 @@ export default async function ProductsPage() {
   const rows = await listProducts();
   return (
     <>
-      <PageHeader
-        title="Products"
-        description={`${rows.length} SKUs · prices exclude GST · MRP is the legal maximum retail price`}
-      />
+      <PageHeader title="Products" description="Cost and selling prices are before GST" guide="products" />
       <Card>
         <Table>
           <thead>
             <tr>
-              <Th>SKU</Th>
               <Th>Product</Th>
               <Th>Barcode</Th>
-              <Th>HSN</Th>
-              <Th align="right">GST</Th>
-              <Th align="right">Case</Th>
+              <Th>
+                <Term id="hsn" />
+              </Th>
+              <Th align="right">
+                <Term id="gst" />
+              </Th>
+              <Th align="right">
+                <Term id="case" />
+              </Th>
               <Th align="right">Cost</Th>
               <Th align="right">Selling</Th>
-              <Th align="right">MRP</Th>
+              <Th align="right">
+                <Term id="mrp" />
+              </Th>
               <Th align="right">Margin</Th>
               <Th>Shelf life</Th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id}>
-                <Td className="font-mono text-xs">{p.sku}</Td>
+              <Tr key={p.id}>
                 <Td>
-                  {p.name}
-                  <div className="text-faint text-[11px]">
-                    {p.brand} · {p.category}
-                  </div>
+                  <span className="font-medium">{p.name}</span>
+                  <Sub>
+                    <span className="code">{p.sku}</span>, {p.category}
+                  </Sub>
                 </Td>
-                <Td className="text-muted font-mono text-xs">{p.barcode}</Td>
-                <Td className="text-muted">{p.hsnCode}</Td>
+                <Td className="code">{p.barcode}</Td>
+                <Td className="code">{p.hsnCode}</Td>
                 <Td align="right">{p.gstRateBps / 100}%</Td>
                 <Td align="right">{p.unitsPerCase}</Td>
                 <Td align="right">{formatINR(p.costPrice)}</Td>
                 <Td align="right">{formatINR(p.sellingPrice)}</Td>
                 <Td align="right">{formatINR(p.mrp)}</Td>
                 <Td align="right">{(((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100).toFixed(1)}%</Td>
-                <Td>{p.shelfLifeDays ? `${p.shelfLifeDays} days` : <Badge>non-perishable</Badge>}</Td>
-              </tr>
+                <Td>{p.shelfLifeDays ? `${p.shelfLifeDays} days` : "Does not expire"}</Td>
+              </Tr>
             ))}
           </tbody>
         </Table>

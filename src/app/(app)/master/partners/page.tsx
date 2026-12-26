@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
-import { formatINR } from "@/lib/money";
+import { Sub, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { formatRupees, humanize } from "@/lib/format";
 import { listCustomers, listSuppliers } from "@/modules/master/queries";
 import { requirePagePermission } from "@/server/session";
 
@@ -13,65 +13,76 @@ export default async function PartnersPage() {
   const [customers, suppliers] = await Promise.all([listCustomers(), listSuppliers()]);
   return (
     <>
-      <PageHeader
-        title="Customers & suppliers"
-        description="Business partners with GSTIN, state and payment terms."
-      />
-      <div className="flex flex-col gap-4">
+      <PageHeader title="Customers & suppliers" guide="partners" />
+      <div className="flex flex-col gap-6">
         <Card>
-          <CardHeader title={`Customers (${customers.length})`} />
+          <CardHeader title="Customers" />
           <Table>
             <thead>
               <tr>
-                <Th>Code</Th>
                 <Th>Name</Th>
                 <Th>Type</Th>
-                <Th>GSTIN</Th>
-                <Th>State</Th>
-                <Th align="right">Credit limit</Th>
-                <Th align="right">Terms</Th>
+                <Th>
+                  <Term id="gstin" />
+                </Th>
+                <Th>State code</Th>
+                <Th align="right">
+                  <Term id="creditLimit" />
+                </Th>
+                <Th align="right">
+                  <Term id="terms" />
+                </Th>
               </tr>
             </thead>
             <tbody>
               {customers.map((c) => (
-                <tr key={c.id}>
-                  <Td className="font-mono text-xs">{c.code}</Td>
-                  <Td>{c.name}</Td>
+                <Tr key={c.id}>
                   <Td>
-                    <Badge tone="brand">{c.type.replace("_", " ")}</Badge>
+                    <span className="font-medium">{c.name}</span>
+                    <Sub>
+                      <span className="code">{c.code}</span>
+                    </Sub>
                   </Td>
-                  <Td className="text-muted font-mono text-xs">{c.gstin ?? "—"}</Td>
+                  <Td>{humanize(c.type)}</Td>
+                  <Td className="code">{c.gstin ?? "Not registered"}</Td>
                   <Td>{c.stateCode}</Td>
-                  <Td align="right">{formatINR(c.creditLimit)}</Td>
-                  <Td align="right">{c.paymentTermsDays} days</Td>
-                </tr>
+                  <Td align="right">{c.creditLimit ? formatRupees(c.creditLimit) : "No credit"}</Td>
+                  <Td align="right">{c.paymentTermsDays ? `${c.paymentTermsDays} days` : "Pays now"}</Td>
+                </Tr>
               ))}
             </tbody>
           </Table>
         </Card>
         <Card>
-          <CardHeader title={`Suppliers (${suppliers.length})`} />
+          <CardHeader title="Suppliers" />
           <Table>
             <thead>
               <tr>
-                <Th>Code</Th>
                 <Th>Name</Th>
-                <Th>GSTIN</Th>
-                <Th>State</Th>
+                <Th>
+                  <Term id="gstin" />
+                </Th>
+                <Th>State code</Th>
                 <Th>Email</Th>
-                <Th align="right">Terms</Th>
+                <Th align="right">
+                  <Term id="terms" />
+                </Th>
               </tr>
             </thead>
             <tbody>
               {suppliers.map((s) => (
-                <tr key={s.id}>
-                  <Td className="font-mono text-xs">{s.code}</Td>
-                  <Td>{s.name}</Td>
-                  <Td className="text-muted font-mono text-xs">{s.gstin ?? "—"}</Td>
+                <Tr key={s.id}>
+                  <Td>
+                    <span className="font-medium">{s.name}</span>
+                    <Sub>
+                      <span className="code">{s.code}</span>
+                    </Sub>
+                  </Td>
+                  <Td className="code">{s.gstin ?? "Not registered"}</Td>
                   <Td>{s.stateCode}</Td>
-                  <Td className="text-muted">{s.email}</Td>
+                  <Td>{s.email}</Td>
                   <Td align="right">{s.paymentTermsDays} days</Td>
-                </tr>
+                </Tr>
               ))}
             </tbody>
           </Table>
