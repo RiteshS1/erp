@@ -1,49 +1,52 @@
 import type { Metadata } from "next";
-import { Badge } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { listChannels } from "@/modules/master/queries";
 import { requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Sales channels" };
+
+const BUYER: Record<string, string> = {
+  b2b: "Businesses, on credit",
+  d2c: "Consumers, directly",
+  marketplace: "Consumers, through a marketplace",
+  pos: "Walk-in customers",
+};
 
 export default async function ChannelsPage() {
   await requirePagePermission("master:view");
   const rows = await listChannels();
   return (
     <>
-      <PageHeader
-        title="Sales channels"
-        description="Where orders come from. All channels sell from the same stock pool."
-      />
+      <PageHeader title="Sales channels" guide="channels" />
       <Card>
         <Table>
           <thead>
             <tr>
               <Th>Code</Th>
               <Th>Name</Th>
-              <Th>Type</Th>
-              <Th>Default warehouse</Th>
-              <Th>Order API</Th>
+              <Th>Sells to</Th>
+              <Th>Ships from</Th>
+              <Th>Orders arrive by</Th>
             </tr>
           </thead>
           <tbody>
             {rows.map((c) => (
-              <tr key={c.id}>
-                <Td className="font-mono text-xs">{c.code}</Td>
+              <Tr key={c.id}>
+                <Td className="code">{c.code}</Td>
                 <Td>{c.name}</Td>
-                <Td>
-                  <Badge tone="info">{c.type}</Badge>
-                </Td>
-                <Td>{c.warehouse ?? "—"}</Td>
+                <Td>{BUYER[c.type] ?? c.type}</Td>
+                <Td>{c.warehouse ?? "Chosen per order"}</Td>
                 <Td>
                   {c.hasApi ? (
-                    <code className="text-xs">POST /api/channels/{c.code}/orders</code>
+                    <code className="bg-canvas rounded px-1.5 py-0.5 text-xs">
+                      POST /api/channels/{c.code}/orders
+                    </code>
                   ) : (
-                    <span className="text-faint">entered in ERP</span>
+                    "Typed in here"
                   )}
                 </Td>
-              </tr>
+              </Tr>
             ))}
           </tbody>
         </Table>

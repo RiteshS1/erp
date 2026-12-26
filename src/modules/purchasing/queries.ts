@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -34,6 +34,14 @@ export async function listPurchaseOrders(status?: string) {
     .where(status ? sql`${purchaseOrders.status} = ${status}` : undefined)
     .orderBy(desc(purchaseOrders.createdAt))
     .limit(200);
+}
+
+export async function countPurchaseOrdersByStatus() {
+  const rows = await db
+    .select({ status: purchaseOrders.status, n: count() })
+    .from(purchaseOrders)
+    .groupBy(purchaseOrders.status);
+  return new Map<string, number>(rows.map((r) => [r.status, r.n]));
 }
 
 export async function getPurchaseOrder(id: string) {

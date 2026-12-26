@@ -13,7 +13,8 @@ export default async function NewPoPage() {
     <>
       <PageHeader
         title="New purchase order"
-        description="Tip: “Fill from low stock” proposes quantities from reorder points."
+        back={{ href: "/purchasing/orders", label: "Purchase orders" }}
+        guide="newPurchaseOrder"
       />
       <PoForm options={options} />
     </>

@@ -1,64 +1,85 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, CardHeader, PageHeader, Stat } from "@/components/ui/card";
-import { EmptyRow, Table, Td, Th } from "@/components/ui/table";
-import { formatINR } from "@/lib/money";
-import { getDashboardKpis, getLowStock, getSalesByChannel } from "@/modules/dashboard/queries";
+import type { ReactNode } from "react";
+import { linkClass } from "@/components/ui/button";
+import { Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { formatDate, formatQty, formatRupees, plural } from "@/lib/format";
+import {
+  getDailySales,
+  getDashboardKpis,
+  getLowStock,
+  getSalesByChannel,
+  getWorkQueue,
+} from "@/modules/dashboard/queries";
 import { requirePagePermission } from "@/server/session";
+import { SalesChart } from "./sales-chart";
+import { WorkQueue } from "./work-queue";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Today" };
 
 export default async function DashboardPage() {
   const user = await requirePagePermission("dashboard:view");
-  const [kpis, lowStock, channels] = await Promise.all([
+  const [kpis, queue, days, lowStock, channels] = await Promise.all([
     getDashboardKpis(),
+    getWorkQueue(),
+    getDailySales(),
     getLowStock(),
     getSalesByChannel(),
   ]);
   const maxRevenue = Math.max(1, ...channels.map((c) => c.revenue));
+  const change = kpis.revenuePrevious7d
+    ? Math.round((kpis.revenue7d / kpis.revenuePrevious7d - 1) * 100)
+    : null;
 
   return (
     <>
-      <PageHeader
-        title={`Good day, ${user.name.split(" ")[0]}`}
-        description="Operations at a glance across every channel and warehouse."
-      />
+      <PageHeader title="Today" description={formatDate(new Date())} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label="Revenue · last 7 days"
-          value={formatINR(kpis.revenue7d)}
-          hint={`${kpis.orders7d} orders`}
-        />
-        <Stat label="Open orders to fulfil" value={kpis.openOrders} hint="confirmed or packed" />
-        <Stat
-          label="Inventory value (at cost)"
-          value={formatINR(kpis.stockValue)}
-          hint={`${kpis.unitsOnHand.toLocaleString("en-IN")} units`}
-        />
-        <Stat
-          label="Needs attention"
-          value={kpis.pendingApprovals + lowStock.length}
-          hint={`${kpis.pendingApprovals} PO approvals · ${lowStock.length} low-stock lines · ${kpis.nearExpiryUnits.toLocaleString("en-IN")} units expiring ≤30d`}
-          tone={kpis.pendingApprovals + lowStock.length > 0 ? "warn" : undefined}
-        />
-      </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <WorkQueue queue={queue} role={user.role} />
+        </div>
+        <Card className="flex flex-col">
+          <Figure
+            label="Sales, last 7 days"
+            value={formatRupees(kpis.revenue7d)}
+            note={
+              change === null
+                ? plural(kpis.orders7d, "order")
+                : `${Math.abs(change)}% ${change < 0 ? "less" : "more"} than the 7 days before`
+            }
+          />
+          <Figure
+            label={
+              <>
+                Inventory value (<Term id="atCost">at cost</Term>)
+              </>
+            }
+            value={formatRupees(kpis.stockValue)}
+            note={`${formatQty(kpis.units)} units across all warehouses`}
+          />
+        </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-2">
-          <CardHeader title="Sales by channel · last 30 days" />
-          <ul className="flex flex-col gap-3 p-4">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Sales per day" />
+          <SalesChart days={days} />
+        </Card>
+        <Card>
+          <CardHeader title="Sales by channel, last 30 days" />
+          <ul className="flex flex-col gap-4 p-4">
             {channels.map((c) => (
               <li key={c.code}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span>{c.name}</span>
-                  <span className="text-muted tabular-nums">
-                    {formatINR(c.revenue)} · {c.orders}
-                  </span>
+                <div className="flex justify-between gap-3">
+                  <Link href={`/sales/orders?channel=${c.code}`} className="truncate hover:underline">
+                    {c.name}
+                  </Link>
+                  <span className="tabular-nums">{formatRupees(c.revenue)}</span>
                 </div>
-                <div className="bg-sunken h-2 rounded-full">
+                <div className="bg-sunken mt-1.5 h-1.5 rounded-r">
                   <div
-                    className="bg-brand h-2 rounded-full"
+                    className="bg-faint h-1.5 rounded-r"
                     style={{ width: `${(c.revenue / maxRevenue) * 100}%` }}
                   />
                 </div>
@@ -67,47 +88,63 @@ export default async function DashboardPage() {
           </ul>
         </Card>
 
-        <Card className="xl:col-span-3">
+        <Card className="lg:col-span-3">
           <CardHeader
-            title="Low stock at distribution centres"
+            title="Running low at the distribution centres"
             action={
-              <Link
-                href="/inventory/stock?filter=low"
-                className="text-brand text-xs font-medium hover:underline"
-              >
-                View all
+              <Link href="/inventory/stock?filter=low" className={linkClass}>
+                See all {queue.lowStock}
               </Link>
             }
           />
           <Table>
             <thead>
               <tr>
-                <Th>SKU</Th>
                 <Th>Product</Th>
                 <Th>Warehouse</Th>
-                <Th align="right">Available</Th>
-                <Th align="right">Reorder point</Th>
+                <Th align="right">
+                  <Term id="available" />
+                </Th>
+                <Th align="right">
+                  <Term id="reorderPoint" />
+                </Th>
               </tr>
             </thead>
             <tbody>
               {lowStock.length === 0 && (
-                <EmptyRow colSpan={5}>All distribution centres are above reorder point.</EmptyRow>
+                <EmptyRow colSpan={4}>Every product is above its reorder point.</EmptyRow>
               )}
               {lowStock.map((r) => (
-                <tr key={`${r.product_id}-${r.warehouse}`}>
-                  <Td className="font-mono text-xs">{r.sku}</Td>
-                  <Td>{r.name}</Td>
-                  <Td className="text-muted">{r.warehouse}</Td>
-                  <Td align="right" className="text-bad font-medium">
-                    {r.available.toLocaleString("en-IN")}
+                <Tr key={`${r.product_id}-${r.warehouse}`}>
+                  <Td>
+                    <Link href={`/inventory/stock?q=${r.sku}`} className={linkClass}>
+                      {r.name}
+                    </Link>
+                    <Sub>
+                      <span className="code">{r.sku}</span>
+                    </Sub>
                   </Td>
-                  <Td align="right">{r.reorder_point.toLocaleString("en-IN")}</Td>
-                </tr>
+                  <Td>{r.warehouse}</Td>
+                  <Td align="right" className="text-bad font-semibold">
+                    {formatQty(r.available)}
+                  </Td>
+                  <Td align="right">{formatQty(r.reorder_point)}</Td>
+                </Tr>
               ))}
             </tbody>
           </Table>
         </Card>
       </div>
     </>
+  );
+}
+
+function Figure({ label, value, note }: { label: ReactNode; value: string; note: string }) {
+  return (
+    <div className="border-line flex flex-1 flex-col justify-center border-b px-5 py-5 last:border-b-0">
+      <div className="text-muted">{label}</div>
+      <div className="mt-1 text-3xl font-semibold">{value}</div>
+      <div className="text-muted mt-1 text-[13px]">{note}</div>
+    </div>
   );
 }

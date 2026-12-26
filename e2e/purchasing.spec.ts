@@ -6,7 +6,7 @@ test("procure-to-pay: buyer raises, finance approves, warehouse receives", async
   await loginAs(page, "purchasing@aurora.test");
   await page.goto("/purchasing/orders/new");
   await page.getByLabel("Supplier").selectOption({ label: "Krunch Foods Pvt Ltd" });
-  await page.getByLabel("Deliver to").selectOption({ label: "BLR-RDC — Bengaluru Regional DC" });
+  await page.getByLabel("Deliver to").selectOption({ label: "Bengaluru Regional DC" });
   await page.getByRole("button", { name: "Fill from low stock" }).click();
   await expect(page.getByText(/Added \d+ low-stock products/)).toBeVisible();
   await page.getByRole("button", { name: "Save draft PO" }).click();

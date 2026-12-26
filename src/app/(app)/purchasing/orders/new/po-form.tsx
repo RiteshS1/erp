@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, FormError, Input, Select } from "@/components/ui/form";
+import { plural } from "@/lib/format";
 import { formatINR } from "@/lib/money";
 import { createPoAction, reorderSuggestionsAction } from "@/modules/purchasing/actions";
 
@@ -51,7 +52,7 @@ export function PoForm({ options }: { options: Options }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form onSubmit={submit} className="flex max-w-5xl flex-col gap-6">
       <FormError message={error} />
       <Card className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
         <Field label="Supplier" htmlFor="supplier">
@@ -67,7 +68,7 @@ export function PoForm({ options }: { options: Options }) {
           <Select id="warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
             {options.warehouses.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
+                {w.name}
               </option>
             ))}
           </Select>
@@ -83,7 +84,7 @@ export function PoForm({ options }: { options: Options }) {
       </Card>
       <Card>
         <CardHeader
-          title="Lines"
+          title="Items"
           action={
             <div className="flex gap-2">
               <Button type="button" size="sm" variant="secondary" onClick={prefill} disabled={pending}>
@@ -95,15 +96,22 @@ export function PoForm({ options }: { options: Options }) {
                 variant="secondary"
                 onClick={() => setLines([...lines, { productId: "", qty: 0 }])}
               >
-                Add line
+                Add item
               </Button>
             </div>
           }
         />
         {info && (
-          <p className="border-line bg-brand-soft text-brand-ink border-b px-4 py-2 text-xs">{info}</p>
+          <p role="status" className="border-line bg-canvas border-b px-4 py-2.5">
+            {info}
+          </p>
         )}
         <div className="flex flex-col gap-2 p-4">
+          <div className="text-muted grid grid-cols-12 gap-2 text-[13px]" aria-hidden="true">
+            <span className="col-span-7">Product</span>
+            <span className="col-span-2">Units</span>
+            <span className="col-span-3 text-right">Amount</span>
+          </div>
           {lines.map((l, i) => {
             const p = byId.get(l.productId);
             return (
@@ -116,10 +124,10 @@ export function PoForm({ options }: { options: Options }) {
                     setLines(lines.map((x, j) => (j === i ? { ...x, productId: e.target.value } : x)))
                   }
                 >
-                  <option value="">— Product —</option>
+                  <option value="">Choose a product</option>
                   {options.products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.sku} · {p.name}
+                      {p.name} ({p.sku})
                     </option>
                   ))}
                 </Select>
@@ -135,10 +143,15 @@ export function PoForm({ options }: { options: Options }) {
                     )
                   }
                 />
-                <div className="text-muted col-span-3 text-right text-xs tabular-nums">
-                  {p
-                    ? `${formatINR(p.costPrice * l.qty)} · ${(l.qty / p.unitsPerCase).toFixed(1)} cases`
-                    : "—"}
+                <div className="col-span-3 text-right tabular-nums">
+                  {p && (
+                    <>
+                      {formatINR(p.costPrice * l.qty)}
+                      <div className="text-faint text-xs">
+                        {plural(Math.round((l.qty / p.unitsPerCase) * 10) / 10, "case")} of {p.unitsPerCase}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -147,10 +160,11 @@ export function PoForm({ options }: { options: Options }) {
       </Card>
       <div className="flex items-center justify-end gap-4">
         <span className="text-muted text-sm">
-          Estimated value before GST: <span className="text-ink font-semibold">{formatINR(estimate)}</span>
+          Estimated value before GST{" "}
+          <span className="text-ink ml-1 text-lg font-semibold">{formatINR(estimate)}</span>
         </span>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save draft PO"}
+          {pending ? "Saving" : "Save draft PO"}
         </Button>
       </div>
     </form>

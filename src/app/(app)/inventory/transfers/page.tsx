@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, linkClass } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
-import { EmptyRow, Table, Td, Th } from "@/components/ui/table";
+import { EmptyRow, Table, Td, Th, Tr } from "@/components/ui/table";
+import { formatDateTime, formatQty } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { listTransfers } from "@/modules/inventory/queries";
 import { requirePagePermission } from "@/server/session";
@@ -17,7 +18,7 @@ export default async function TransfersPage() {
     <>
       <PageHeader
         title="Stock transfers"
-        description="Replenish regional DCs, dark stores and shops from the central DC."
+        guide="transfers"
         actions={
           can(user.role, "inventory:transfer") && (
             <ButtonLink href="/inventory/transfers/new">New transfer</ButtonLink>
@@ -29,40 +30,34 @@ export default async function TransfersPage() {
           <thead>
             <tr>
               <Th>Transfer</Th>
-              <Th>Route</Th>
+              <Th>From</Th>
+              <Th>To</Th>
               <Th>Status</Th>
-              <Th align="right">Lines</Th>
+              <Th align="right">Products</Th>
               <Th align="right">Units</Th>
               <Th>Created</Th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <EmptyRow colSpan={6}>No transfers yet.</EmptyRow>}
+            {rows.length === 0 && (
+              <EmptyRow colSpan={7}>No transfers yet. Create one to move stock between warehouses.</EmptyRow>
+            )}
             {rows.map((t) => (
-              <tr key={t.id} className="hover:bg-sunken/50">
+              <Tr key={t.id}>
                 <Td>
-                  <Link
-                    href={`/inventory/transfers/${t.id}`}
-                    className="text-brand font-medium hover:underline"
-                  >
+                  <Link href={`/inventory/transfers/${t.id}`} className={`${linkClass} code`}>
                     {t.number}
                   </Link>
                 </Td>
-                <Td>
-                  {t.from_wh} → {t.to_wh}
-                </Td>
+                <Td className="code">{t.from_wh}</Td>
+                <Td className="code">{t.to_wh}</Td>
                 <Td>
                   <StatusBadge status={t.status} />
                 </Td>
                 <Td align="right">{t.lines}</Td>
-                <Td align="right">{t.units.toLocaleString("en-IN")}</Td>
-                <Td className="text-muted text-xs">
-                  {new Date(t.created_at).toLocaleString("en-IN", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </Td>
-              </tr>
+                <Td align="right">{formatQty(t.units)}</Td>
+                <Td className="whitespace-nowrap">{formatDateTime(t.created_at)}</Td>
+              </Tr>
             ))}
           </tbody>
         </Table>

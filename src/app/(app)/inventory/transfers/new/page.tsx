@@ -13,7 +13,8 @@ export default async function NewTransferPage() {
     <>
       <PageHeader
         title="New stock transfer"
-        description="Batches are picked FEFO at the source when you dispatch."
+        back={{ href: "/inventory/transfers", label: "Transfers" }}
+        guide="newTransfer"
       />
       <TransferForm
         products={products}

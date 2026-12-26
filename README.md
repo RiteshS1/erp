@@ -1,9 +1,11 @@
-# Aurora ERP
+# Godown
+
+_Godown is the Indian word for a warehouse._
 
 A multi-channel, multi-warehouse **ERP for a mid-size FMCG / e-commerce company**, built as a
 learning project to show _how real ERP software is designed, tested and shipped_.
 
-> Fictional company: **Aurora Consumer Goods** (~700 employees) sells snacks, beverages, personal
+> Demo company (made up): **Aurora Consumer Goods** (~700 employees) sells snacks, beverages, personal
 > and home care through distributors, supermarkets, its own website, Amazon/Flipkart and its own stores,
 > from 5 warehouses, with Indian GST.
 

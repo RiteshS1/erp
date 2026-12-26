@@ -3,20 +3,19 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/filter-tabs";
 import { FilterBar } from "@/components/ui/search-form";
-import { EmptyRow, Table, Td, Th } from "@/components/ui/table";
+import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { formatDateTime, formatQty, humanize } from "@/lib/format";
 import { listMovements, listWarehouses } from "@/modules/inventory/queries";
 import { requirePagePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Movement ledger" };
+export const metadata: Metadata = { title: "Stock ledger" };
 
 const TYPES = ["receipt", "issue", "transfer_out", "transfer_in", "adjustment", "return"];
 const TONE: Record<string, Tone> = {
-  receipt: "ok",
-  issue: "brand",
-  transfer_out: "warn",
+  transfer_out: "info",
   transfer_in: "info",
-  adjustment: "bad",
-  return: "neutral",
+  adjustment: "warn",
 };
 
 export default async function MovementsPage({ searchParams }: PageProps<"/inventory/movements">) {
@@ -33,10 +32,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
 
   return (
     <>
-      <PageHeader
-        title="Movement ledger"
-        description="Append-only history of every unit that moved, and why."
-      />
+      <PageHeader title="Stock ledger" guide="movements" />
       <Card>
         <FilterBar
           action="/inventory/movements"
@@ -52,7 +48,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
               name: "type",
               label: "Type",
               value: type,
-              options: TYPES.map((t) => ({ value: t, label: t.replace("_", " ") })),
+              options: TYPES.map((t) => ({ value: t, label: humanize(t) })),
             },
           ]}
         />
@@ -61,37 +57,41 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
             <tr>
               <Th>When</Th>
               <Th>Type</Th>
-              <Th>SKU</Th>
+              <Th>Product</Th>
               <Th>Warehouse</Th>
-              <Th>Batch</Th>
-              <Th align="right">Qty</Th>
-              <Th>Reference / reason</Th>
+              <Th>
+                <Term id="batch" />
+              </Th>
+              <Th align="right">Units</Th>
+              <Th>Because of</Th>
               <Th>By</Th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <EmptyRow colSpan={8}>No movements match these filters.</EmptyRow>}
+            {rows.length === 0 && (
+              <EmptyRow colSpan={8}>No stock movements match. Clear a filter to see more.</EmptyRow>
+            )}
             {rows.map((m) => (
-              <tr key={m.id}>
-                <Td className="text-muted text-xs whitespace-nowrap">
-                  {m.at.toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
+              <Tr key={m.id}>
+                <Td className="whitespace-nowrap">{formatDateTime(m.at)}</Td>
+                <Td>
+                  <Badge tone={TONE[m.type]}>{humanize(m.type)}</Badge>
                 </Td>
                 <Td>
-                  <Badge tone={TONE[m.type]}>{m.type.replace("_", " ")}</Badge>
+                  {m.product}
+                  <Sub>
+                    <span className="code">{m.sku}</span>
+                  </Sub>
                 </Td>
-                <Td>
-                  <span className="font-mono text-xs">{m.sku}</span>
-                  <div className="text-faint text-[11px]">{m.product}</div>
-                </Td>
-                <Td className="text-muted">{m.warehouse}</Td>
-                <Td className="text-muted font-mono text-xs">{m.batchNo ?? "—"}</Td>
-                <Td align="right" className={m.qty < 0 ? "text-bad" : "text-ok"}>
+                <Td className="code">{m.warehouse}</Td>
+                <Td className="code">{m.batchNo ?? "None"}</Td>
+                <Td align="right" className="font-medium">
                   {m.qty > 0 ? "+" : ""}
-                  {m.qty.toLocaleString("en-IN")}
+                  {formatQty(m.qty)}
                 </Td>
-                <Td className="text-muted text-xs">{m.reason ?? m.refType?.replace("_", " ") ?? "—"}</Td>
-                <Td className="text-muted text-xs">{m.actor ?? "system"}</Td>
-              </tr>
+                <Td>{m.reason ?? (m.refType ? humanize(m.refType) : "")}</Td>
+                <Td>{m.actor ?? "The system"}</Td>
+              </Tr>
             ))}
           </tbody>
         </Table>

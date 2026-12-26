@@ -33,14 +33,14 @@ export function TransferForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex max-w-3xl flex-col gap-4">
+    <form onSubmit={submit} className="flex max-w-3xl flex-col gap-6">
       <FormError message={error} />
       <Card className="grid grid-cols-2 gap-4 p-4">
         <Field label="From" htmlFor="from">
           <Select id="from" value={from} onChange={(e) => setFrom(e.target.value)}>
             {warehouses.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
+                {w.name}
               </option>
             ))}
           </Select>
@@ -49,7 +49,7 @@ export function TransferForm({
           <Select id="to" value={to} onChange={(e) => setTo(e.target.value)}>
             {warehouses.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
+                {w.name}
               </option>
             ))}
           </Select>
@@ -65,11 +65,15 @@ export function TransferForm({
               variant="secondary"
               onClick={() => setLines([...lines, { productId: "", qty: 1 }])}
             >
-              Add line
+              Add item
             </Button>
           }
         />
         <div className="flex flex-col gap-2 p-4">
+          <div className="text-muted grid grid-cols-12 gap-2 text-[13px]" aria-hidden="true">
+            <span className="col-span-9">Product</span>
+            <span className="col-span-3">Units</span>
+          </div>
           {lines.map((l, i) => (
             <div key={i} className="grid grid-cols-12 gap-2">
               <Select
@@ -80,10 +84,10 @@ export function TransferForm({
                   setLines(lines.map((x, j) => (j === i ? { ...x, productId: e.target.value } : x)))
                 }
               >
-                <option value="">— Product —</option>
+                <option value="">Choose a product</option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.sku} · {p.name}
+                    {p.name} ({p.sku})
                   </option>
                 ))}
               </Select>
@@ -105,7 +109,7 @@ export function TransferForm({
       </Card>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Create draft transfer"}
+          {pending ? "Saving" : "Create draft transfer"}
         </Button>
       </div>
     </form>

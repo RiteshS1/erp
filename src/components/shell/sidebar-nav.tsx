@@ -1,34 +1,62 @@
 "use client";
 
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Boxes,
+  ClipboardList,
+  Handshake,
+  LayoutList,
+  Package,
+  ReceiptText,
+  ScrollText,
+  ShieldCheck,
+  Store,
+  Warehouse,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/components/ui/cn";
-import type { NavGroup } from "./nav-config";
+import type { NavGroup, NavIcon } from "./nav-config";
+
+export const ICONS: Record<NavIcon, LucideIcon> = {
+  today: LayoutList,
+  help: BookOpen,
+  salesOrder: ReceiptText,
+  stock: Boxes,
+  transfer: ArrowLeftRight,
+  ledger: ScrollText,
+  purchaseOrder: ClipboardList,
+  product: Package,
+  warehouse: Warehouse,
+  partner: Handshake,
+  channel: Store,
+  audit: ShieldCheck,
+};
 
 export function SidebarNav({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname();
   return (
-    <nav className="flex flex-col gap-5 px-3 py-4" aria-label="Main">
+    <nav className="flex flex-col gap-5 px-3 pb-6" aria-label="Main">
       {groups.map((g) => (
         <div key={g.label}>
-          <div className="text-sidebar-ink/50 mb-1 px-2 text-[11px] font-semibold tracking-wider uppercase">
-            {g.label}
-          </div>
+          <div className="text-faint mb-1 px-2.5 text-xs">{g.label}</div>
           <ul className="flex flex-col gap-0.5">
             {g.items.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const Icon = ICONS[item.icon];
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "block rounded-md px-2 py-1.5 text-sm",
-                      active
-                        ? "bg-sidebar-active font-medium text-white"
-                        : "text-sidebar-ink hover:bg-sidebar-active/60 hover:text-white",
+                      "flex h-8 items-center gap-2.5 rounded-md px-2.5 transition-colors duration-150",
+                      active ? "bg-mark text-ink font-semibold" : "text-muted hover:bg-sunken hover:text-ink",
                     )}
                   >
+                    <Icon size={16} strokeWidth={1.75} className="shrink-0" />
                     {item.label}
                   </Link>
                 </li>

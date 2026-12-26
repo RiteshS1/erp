@@ -4,8 +4,9 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { FilterBar } from "@/components/ui/search-form";
-import { EmptyRow, Table, Td, Th } from "@/components/ui/table";
-import { formatINR } from "@/lib/money";
+import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { formatDate, formatQty, formatRupees, plural } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { getStockOnHand, listWarehouses } from "@/modules/inventory/queries";
 import { requirePagePermission } from "@/server/session";
@@ -32,7 +33,8 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
     <>
       <PageHeader
         title="Stock on hand"
-        description={`${rows.length} product-location lines · ${formatINR(totalValue)} at cost`}
+        description={`Worth ${formatRupees(totalValue)} at cost`}
+        guide="stock"
         actions={
           <>
             {can(user.role, "inventory:adjust") && (
@@ -47,15 +49,13 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
         }
       />
       <Card>
-        <div className="border-line border-b px-3 py-2">
-          <FilterTabs
-            basePath="/inventory/stock"
-            param="filter"
-            current={lowOnly ? "low" : undefined}
-            keep={{ q, warehouse: warehouseId }}
-            options={[{ label: "All stock" }, { value: "low", label: "Below reorder point" }]}
-          />
-        </div>
+        <FilterTabs
+          basePath="/inventory/stock"
+          param="filter"
+          current={lowOnly ? "low" : undefined}
+          keep={{ q, warehouse: warehouseId }}
+          options={[{ label: "All stock" }, { value: "low", label: "Below reorder point" }]}
+        />
         <FilterBar
           action="/inventory/stock"
           q={q}
@@ -65,25 +65,36 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
               name: "warehouse",
               label: "Warehouse",
               value: warehouseId,
-              options: warehouses.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })),
+              options: warehouses.map((w) => ({ value: w.id, label: w.name })),
             },
           ]}
         />
         <Table>
           <thead>
             <tr>
-              <Th>SKU</Th>
               <Th>Product</Th>
               <Th>Warehouse</Th>
-              <Th align="right">On hand</Th>
-              <Th align="right">Reserved</Th>
-              <Th align="right">Available</Th>
-              <Th>Nearest expiry</Th>
-              <Th align="right">Value</Th>
+              <Th align="right">
+                <Term id="onHand" />
+              </Th>
+              <Th align="right">
+                <Term id="reserved" />
+              </Th>
+              <Th align="right">
+                <Term id="available" />
+              </Th>
+              <Th>
+                <Term id="fefo">Expires first</Term>
+              </Th>
+              <Th align="right">
+                <Term id="atCost">Value</Term>
+              </Th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <EmptyRow colSpan={8}>No stock matches these filters.</EmptyRow>}
+            {rows.length === 0 && (
+              <EmptyRow colSpan={7}>No stock matches. Clear a filter or check the spelling.</EmptyRow>
+            )}
             {rows.map((r) => {
               const low =
                 r.available < r.reorder_point &&
@@ -91,33 +102,37 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
                 r.warehouse_type !== "retail_store";
               const days = r.nearest_expiry ? daysUntil(r.nearest_expiry) : null;
               return (
-                <tr key={`${r.product_id}-${r.warehouse_id}`} className="hover:bg-sunken/50">
-                  <Td className="font-mono text-xs">{r.sku}</Td>
+                <Tr key={`${r.product_id}-${r.warehouse_id}`}>
                   <Td>
-                    {r.name}
-                    <div className="text-faint text-[11px]">
-                      {r.category} · {r.batch_count} batch{r.batch_count === 1 ? "" : "es"}
-                    </div>
+                    <span className="font-medium">{r.name}</span>
+                    <Sub>
+                      <span className="code">{r.sku}</span>, {plural(r.batch_count, "batch", "batches")}
+                    </Sub>
                   </Td>
-                  <Td className="text-muted">{r.warehouse}</Td>
-                  <Td align="right">{r.on_hand.toLocaleString("en-IN")}</Td>
+                  <Td className="code">{r.warehouse}</Td>
+                  <Td align="right">{formatQty(r.on_hand)}</Td>
                   <Td align="right" className="text-muted">
-                    {r.reserved.toLocaleString("en-IN")}
+                    {formatQty(r.reserved)}
                   </Td>
                   <Td align="right" className={low ? "text-bad font-semibold" : "font-medium"}>
-                    {r.available.toLocaleString("en-IN")}
+                    {formatQty(r.available)}
                   </Td>
-                  <Td>
-                    {r.nearest_expiry ? (
-                      <Badge tone={days! <= 30 ? "bad" : days! <= 60 ? "warn" : "neutral"}>
-                        {r.nearest_expiry} · {days}d
-                      </Badge>
+                  <Td className="whitespace-nowrap">
+                    {days === null ? (
+                      <span className="text-faint">Does not expire</span>
                     ) : (
-                      <span className="text-faint">—</span>
+                      <>
+                        {formatDate(r.nearest_expiry)}{" "}
+                        {days <= 60 && (
+                          <Badge tone={days <= 30 ? "bad" : "warn"}>
+                            {days < 0 ? "expired" : `${plural(days, "day")} left`}
+                          </Badge>
+                        )}
+                      </>
                     )}
                   </Td>
-                  <Td align="right">{formatINR(r.value)}</Td>
-                </tr>
+                  <Td align="right">{formatRupees(r.value)}</Td>
+                </Tr>
               );
             })}
           </tbody>

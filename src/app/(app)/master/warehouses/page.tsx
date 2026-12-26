@@ -1,47 +1,52 @@
 import type { Metadata } from "next";
-import { Badge } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Sub, Table, Td, Th, Tr } from "@/components/ui/table";
+import { formatQty } from "@/lib/format";
 import { listWarehousesWithStock } from "@/modules/master/queries";
 import { requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Warehouses" };
+
+const KIND: Record<string, string> = {
+  central_dc: "Central warehouse",
+  regional_dc: "Regional warehouse",
+  dark_store: "Dark store (online orders only)",
+  retail_store: "Shop",
+};
 
 export default async function WarehousesPage() {
   await requirePagePermission("master:view");
   const rows = await listWarehousesWithStock();
   return (
     <>
-      <PageHeader
-        title="Warehouses"
-        description="State code drives GST: same state as the customer → CGST+SGST, else IGST."
-      />
+      <PageHeader title="Warehouses" guide="warehouses" />
       <Card>
         <Table>
           <thead>
             <tr>
-              <Th>Code</Th>
               <Th>Name</Th>
               <Th>Type</Th>
               <Th>City</Th>
-              <Th>GST state</Th>
-              <Th align="right">SKUs in stock</Th>
+              <Th>State code</Th>
+              <Th align="right">Products held</Th>
               <Th align="right">Units</Th>
             </tr>
           </thead>
           <tbody>
             {rows.map((w) => (
-              <tr key={w.id}>
-                <Td className="font-mono text-xs">{w.code}</Td>
-                <Td>{w.name}</Td>
+              <Tr key={w.id}>
                 <Td>
-                  <Badge tone="info">{w.type.replace("_", " ")}</Badge>
+                  <span className="font-medium">{w.name}</span>
+                  <Sub>
+                    <span className="code">{w.code}</span>
+                  </Sub>
                 </Td>
+                <Td>{KIND[w.type] ?? w.type}</Td>
                 <Td>{w.city}</Td>
                 <Td>{w.state_code}</Td>
                 <Td align="right">{w.skus}</Td>
-                <Td align="right">{w.units.toLocaleString("en-IN")}</Td>
-              </tr>
+                <Td align="right">{formatQty(w.units)}</Td>
+              </Tr>
             ))}
           </tbody>
         </Table>

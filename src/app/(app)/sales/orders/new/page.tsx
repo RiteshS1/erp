@@ -13,7 +13,8 @@ export default async function NewSalesOrderPage() {
     <>
       <PageHeader
         title="New sales order"
-        description="Saved as a draft. Confirming it reserves stock (FEFO)."
+        back={{ href: "/sales/orders", label: "Sales orders" }}
+        guide="newSalesOrder"
       />
       <OrderForm options={options} />
     </>
