@@ -6,11 +6,11 @@ test.describe("order-to-ship across two roles", () => {
     // --- Sales executive ---
     await loginAs(page, "sales@aurora.test");
     await page.goto("/sales/orders/new");
-    await page.getByLabel("Channel").selectOption({ label: "GT — General Trade (Distributors)" });
+    await page.getByLabel("Channel", { exact: true }).selectOption({ label: "General Trade (Distributors)" });
     await page
       .getByLabel("Customer (required)")
       .selectOption({ label: "Shree Ganesh Distributors (DST-MUM-01)" });
-    await page.getByLabel("Product 1").selectOption({ label: "SNK-CHIP-50 · Crunchy Masala Chips 50g" });
+    await page.getByLabel("Product 1").selectOption({ label: "Crunchy Masala Chips 50g (SNK-CHIP-50)" });
     await page.getByLabel("Quantity 1").fill("96");
     await page.getByRole("button", { name: "Save as draft" }).click();
 
@@ -25,7 +25,7 @@ test.describe("order-to-ship across two roles", () => {
     await page.getByRole("button", { name: "Confirm & reserve stock" }).click();
     await expect(heading).toContainText("confirmed");
     // Batch allocations are shown (exact FEFO order is asserted in unit + integration tests).
-    await expect(page.getByText(/B\d+[AB] · \d+ · exp \d{4}-\d{2}-\d{2}/).first()).toBeVisible();
+    await expect(page.getByText(/B\d+[AB], \d+ units, expires \d+ \w+ \d{4}/).first()).toBeVisible();
     // Sales may not ship — that's the warehouse's job.
     await expect(page.getByRole("button", { name: "Mark packed" })).toHaveCount(0);
     const orderUrl = page.url();
@@ -38,7 +38,7 @@ test.describe("order-to-ship across two roles", () => {
     await expect(heading).toContainText("packed");
     await page.getByRole("button", { name: "Ship" }).click();
     await expect(heading).toContainText("shipped");
-    await expect(page.getByText("ship by Wasim Warehouse")).toBeVisible();
+    await expect(page.getByText("Shipped by Wasim Warehouse")).toBeVisible();
   });
 });
 

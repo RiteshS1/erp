@@ -4,9 +4,9 @@ test.describe("inventory", () => {
   test("warehouse transfers stock from the central DC to a regional DC", async ({ page }) => {
     await loginAs(page, "warehouse@aurora.test");
     await page.goto("/inventory/transfers/new");
-    await page.getByLabel("From").selectOption({ label: "BHW-DC — Bhiwandi Central DC" });
-    await page.getByLabel("To").selectOption({ label: "DEL-RDC — Delhi Regional DC" });
-    await page.getByLabel("Product 1").selectOption({ label: "BEV-TEA-250 · Assam Premium Tea 250g" });
+    await page.getByLabel("From", { exact: true }).selectOption({ label: "Bhiwandi Central DC" });
+    await page.getByLabel("To", { exact: true }).selectOption({ label: "Delhi Regional DC" });
+    await page.getByLabel("Product 1").selectOption({ label: "Assam Premium Tea 250g (BEV-TEA-250)" });
     await page.getByLabel("Quantity 1").fill("40");
     await page.getByRole("button", { name: "Create draft transfer" }).click();
 
@@ -16,7 +16,7 @@ test.describe("inventory", () => {
 
     await page.getByRole("button", { name: "Dispatch" }).click();
     await expect(heading).toContainText("in transit");
-    await expect(page.getByText(/In transit: this stock has left/)).toBeVisible();
+    await expect(page.getByText(/This stock has left the source/)).toBeVisible();
     await expect(page.getByText("Dispatched batches")).toBeVisible();
 
     await page.getByRole("button", { name: "Receive at destination" }).click();
@@ -31,10 +31,10 @@ test.describe("inventory", () => {
   test("adjustments require a batch and land in the ledger with a reason", async ({ page }) => {
     await loginAs(page, "warehouse@aurora.test");
     await page.goto("/inventory/adjust");
-    await page.getByLabel("Product").selectOption({ label: "HC-FLR-1L · Floor Cleaner 1L" });
-    await page.getByLabel("Warehouse").selectOption({ label: "PUN-ST1 — Pune Koregaon Park Store" });
-    await expect(page.getByLabel("Batch")).toBeEnabled();
-    await page.getByLabel("Quantity (+ found / − lost)").fill("-3");
+    await page.getByLabel("Product", { exact: true }).selectOption({ label: "Floor Cleaner 1L (HC-FLR-1L)" });
+    await page.getByLabel("Warehouse", { exact: true }).selectOption({ label: "Pune Koregaon Park Store" });
+    await expect(page.getByLabel("Batch", { exact: true })).toBeEnabled();
+    await page.getByLabel("Change in units").fill("-3");
     await page.getByLabel("Reason").selectOption("Damaged in warehouse");
     await page.getByRole("button", { name: "Post adjustment" }).click();
     await expect(page.getByText("Adjusted by -3")).toBeVisible();
