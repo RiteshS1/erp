@@ -18,9 +18,13 @@ type Batch = {
 export function AdjustForm({
   products,
   warehouses,
+  batchLabel,
+  tracksExpiry,
 }: {
   products: { id: string; sku: string; name: string }[];
   warehouses: { id: string; code: string; name: string }[];
+  batchLabel: string;
+  tracksExpiry: boolean;
 }) {
   const [productId, setProductId] = useState("");
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
@@ -95,7 +99,7 @@ export function AdjustForm({
           </Select>
         </Field>
         <Field
-          label="Batch"
+          label={batchLabel}
           htmlFor="batch"
           help="batch"
           hint={batches.length ? undefined : "Choose a product and warehouse first."}
@@ -109,7 +113,7 @@ export function AdjustForm({
           >
             {batches.map((b) => (
               <option key={b.batch_id ?? "none"} value={b.batch_id ?? "none"}>
-                {b.batch_no ?? "No batch"}: {b.on_hand} on hand, {b.reserved} reserved
+                {b.batch_no ?? `No ${batchLabel.toLowerCase()}`}: {b.on_hand} on hand, {b.reserved} reserved
                 {b.expiry_date ? `, expires ${formatDate(b.expiry_date)}` : ""}
               </option>
             ))}
@@ -129,7 +133,7 @@ export function AdjustForm({
             <Select id="reason" value={reason} onChange={(e) => setReason(e.target.value)}>
               <option>Cycle count correction</option>
               <option>Damaged in warehouse</option>
-              <option>Expired, written off</option>
+              {tracksExpiry && <option>Expired, written off</option>}
               <option>Found during audit</option>
               <option>Sample / promotional use</option>
             </Select>

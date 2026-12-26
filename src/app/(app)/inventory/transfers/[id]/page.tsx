@@ -8,13 +8,14 @@ import { TRANSFER_FLOW } from "@/lib/flows";
 import { formatDate, formatDateTime, formatQty } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { getTransfer } from "@/modules/inventory/queries";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentProfile, requirePagePermission } from "@/server/session";
 import { TransferActions } from "./transfer-actions";
 
 export default async function TransferPage({ params }: PageProps<"/inventory/transfers/[id]">) {
   const user = await requirePagePermission("inventory:view");
+  const { terms, tracksExpiry } = await getCurrentProfile();
   const { id } = await params;
-  const t = await getTransfer(id);
+  const t = await getTransfer(user.companyId, id);
   if (!t) notFound();
 
   return (
@@ -32,15 +33,15 @@ export default async function TransferPage({ params }: PageProps<"/inventory/tra
       <StageTrack flow={TRANSFER_FLOW} status={t.status} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title={t.status === "draft" ? "Planned items" : "Dispatched batches"} />
+          <CardHeader title={t.status === "draft" ? "Planned items" : `Dispatched ${terms.batches}`} />
           <Table>
             <thead>
               <tr>
                 <Th>Product</Th>
                 <Th>
-                  <Term id="batch" />
+                  <Term id="batch">{terms.batch}</Term>
                 </Th>
-                <Th>Expiry</Th>
+                {tracksExpiry && <Th>Expiry</Th>}
                 <Th align="right">Qty</Th>
               </tr>
             </thead>
@@ -54,9 +55,11 @@ export default async function TransferPage({ params }: PageProps<"/inventory/tra
                     </Sub>
                   </Td>
                   <Td className="code">{l.batchNo ?? (t.status === "draft" ? "At dispatch" : "None")}</Td>
-                  <Td className="whitespace-nowrap">
-                    {formatDate(l.expiry, t.status === "draft" ? "At dispatch" : "None")}
-                  </Td>
+                  {tracksExpiry && (
+                    <Td className="whitespace-nowrap">
+                      {formatDate(l.expiry, t.status === "draft" ? "At dispatch" : "None")}
+                    </Td>
+                  )}
                   <Td align="right">{formatQty(l.qty)}</Td>
                 </tr>
               ))}

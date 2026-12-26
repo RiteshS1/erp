@@ -17,8 +17,8 @@ const LINK: Record<string, string> = {
 };
 
 export default async function AuditPage() {
-  await requirePagePermission("audit:view");
-  const rows = await listAuditLog();
+  const user = await requirePagePermission("audit:view");
+  const rows = await listAuditLog(user.companyId);
   return (
     <>
       <PageHeader title="Audit log" description="The latest 200 entries" guide="audit" />

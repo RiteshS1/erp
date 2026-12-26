@@ -66,7 +66,17 @@ type Line = {
   needsBatch: boolean;
 };
 
-export function ReceiveForm({ poId, lines }: { poId: string; lines: Line[] }) {
+export function ReceiveForm({
+  poId,
+  lines,
+  batchLabel,
+  tracksExpiry,
+}: {
+  poId: string;
+  lines: Line[];
+  batchLabel: string;
+  tracksExpiry: boolean;
+}) {
   const [rows, setRows] = useState(
     lines.map((l) => ({ poLineId: l.id, qty: l.outstanding, batchNo: "", expiryDate: "" })),
   );
@@ -112,9 +122,9 @@ export function ReceiveForm({ poId, lines }: { poId: string; lines: Line[] }) {
               <Th align="right">Still due</Th>
               <Th>Counted</Th>
               <Th>
-                <Term id="batch" />
+                <Term id="batch">{batchLabel}</Term>
               </Th>
-              <Th>Expiry</Th>
+              {tracksExpiry && <Th>Expiry</Th>}
             </tr>
           </thead>
           <tbody>
@@ -140,23 +150,25 @@ export function ReceiveForm({ poId, lines }: { poId: string; lines: Line[] }) {
                 </Td>
                 <Td>
                   <Input
-                    aria-label={`Batch ${l.sku}`}
+                    aria-label={`${batchLabel} ${l.sku}`}
                     className="min-w-36"
                     value={rows[i].batchNo}
                     onChange={(e) => set(i, { batchNo: e.target.value })}
                     required={l.needsBatch && rows[i].qty > 0}
                   />
                 </Td>
-                <Td>
-                  <Input
-                    aria-label={`Expiry ${l.sku}`}
-                    type="date"
-                    className="min-w-40"
-                    value={rows[i].expiryDate}
-                    onChange={(e) => set(i, { expiryDate: e.target.value })}
-                    required={l.needsExpiry && rows[i].qty > 0}
-                  />
-                </Td>
+                {tracksExpiry && (
+                  <Td>
+                    <Input
+                      aria-label={`Expiry ${l.sku}`}
+                      type="date"
+                      className="min-w-40"
+                      value={rows[i].expiryDate}
+                      onChange={(e) => set(i, { expiryDate: e.target.value })}
+                      required={l.needsExpiry && rows[i].qty > 0}
+                    />
+                  </Td>
+                )}
               </tr>
             ))}
           </tbody>

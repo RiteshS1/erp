@@ -7,8 +7,11 @@ import { TransferForm } from "./transfer-form";
 export const metadata: Metadata = { title: "New transfer" };
 
 export default async function NewTransferPage() {
-  await requirePagePermission("inventory:transfer");
-  const [products, warehouses] = await Promise.all([getProductOptions(), listWarehouses()]);
+  const user = await requirePagePermission("inventory:transfer");
+  const [products, warehouses] = await Promise.all([
+    getProductOptions(user.companyId),
+    listWarehouses(user.companyId),
+  ]);
   return (
     <>
       <PageHeader

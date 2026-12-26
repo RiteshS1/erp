@@ -7,8 +7,8 @@ import { OrderForm } from "./order-form";
 export const metadata: Metadata = { title: "New sales order" };
 
 export default async function NewSalesOrderPage() {
-  await requirePagePermission("sales:create");
-  const options = await getSalesFormOptions();
+  const user = await requirePagePermission("sales:create");
+  const options = await getSalesFormOptions(user.companyId);
   return (
     <>
       <PageHeader

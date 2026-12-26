@@ -11,7 +11,7 @@ import { formatINR } from "@/lib/money";
 import { can } from "@/lib/rbac";
 import { getSalesOrder } from "@/modules/sales/queries";
 import { availableActions, type SalesOrderAction } from "@/modules/sales/state";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentProfile, requirePagePermission } from "@/server/session";
 import { OrderActions } from "./order-actions";
 
 const ACTION_PERMISSION = {
@@ -24,8 +24,9 @@ const ACTION_PERMISSION = {
 
 export default async function SalesOrderPage({ params }: PageProps<"/sales/orders/[id]">) {
   const user = await requirePagePermission("sales:view");
+  const { terms, tracksExpiry } = await getCurrentProfile();
   const { id } = await params;
-  const data = await getSalesOrder(id);
+  const data = await getSalesOrder(user.companyId, id);
   if (!data) notFound();
   const { order, lines, allocations, history } = data;
 
@@ -77,12 +78,20 @@ export default async function SalesOrderPage({ params }: PageProps<"/sales/order
                       {allocs.length > 0 && (
                         <ul className="bg-canvas mt-2 rounded px-3 py-2 text-xs leading-5">
                           <li className="text-muted">
-                            Pick from (<Term id="fefo">soonest expiry first</Term>)
+                            {tracksExpiry ? (
+                              <>
+                                Pick from (<Term id="fefo">soonest expiry first</Term>)
+                              </>
+                            ) : (
+                              `Pick from these ${terms.batches}`
+                            )}
                           </li>
                           {allocs.map((a, i) => (
                             <li key={i}>
-                              <span className="code font-medium">{a.batchNo ?? "No batch"}</span>,{" "}
-                              {formatQty(a.qty)} units
+                              <span className="code font-medium">
+                                {a.batchNo ?? `No ${terms.batch.toLowerCase()}`}
+                              </span>
+                              , {formatQty(a.qty)} units
                               {a.expiryDate && `, expires ${formatDate(a.expiryDate)}`}
                             </li>
                           ))}

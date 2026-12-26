@@ -22,7 +22,7 @@ export const GLOSSARY = {
   },
   batch: {
     term: "Batch",
-    text: "Units made together, sharing one batch number and expiry date. Tracking it lets you recall exactly the affected cartons.",
+    text: "Units made together and sharing one number. Some industries call it a lot or a dye lot. Tracking it lets you recall exactly the affected cartons.",
   },
   fefo: {
     term: "FEFO",
@@ -54,7 +54,7 @@ export const GLOSSARY = {
   },
   approval: {
     term: "Approval limit",
-    text: "Purchase orders of ₹1,00,000 or more need a second person to approve them. The buyer can never approve their own.",
+    text: "Purchase orders at or above this value need a second person to approve them. The administrator sets it, and buyers can never approve their own.",
   },
   gst: {
     term: "GST",

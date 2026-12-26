@@ -9,7 +9,7 @@ import { Term } from "@/components/ui/term";
 import { formatDate, formatQty, formatRupees, plural } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { getStockOnHand, listWarehouses } from "@/modules/inventory/queries";
-import { requirePagePermission } from "@/server/session";
+import { getCurrentProfile, requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Stock on hand" };
 
@@ -19,13 +19,14 @@ function daysUntil(iso: string) {
 
 export default async function StockPage({ searchParams }: PageProps<"/inventory/stock">) {
   const user = await requirePagePermission("inventory:view");
+  const { terms, tracksExpiry } = await getCurrentProfile();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 50) : undefined;
   const warehouseId = typeof sp.warehouse === "string" && sp.warehouse ? sp.warehouse : undefined;
   const lowOnly = sp.filter === "low";
   const [warehouses, rows] = await Promise.all([
-    listWarehouses(),
-    getStockOnHand({ q, warehouseId, lowOnly }),
+    listWarehouses(user.companyId),
+    getStockOnHand(user.companyId, { q, warehouseId, lowOnly }),
   ]);
   const totalValue = rows.reduce((a, r) => a + r.value, 0);
 
@@ -83,9 +84,11 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
               <Th align="right">
                 <Term id="available" />
               </Th>
-              <Th>
-                <Term id="fefo">Expires first</Term>
-              </Th>
+              {tracksExpiry && (
+                <Th>
+                  <Term id="fefo">Expires first</Term>
+                </Th>
+              )}
               <Th align="right">
                 <Term id="atCost">Value</Term>
               </Th>
@@ -93,7 +96,9 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <EmptyRow colSpan={7}>No stock matches. Clear a filter or check the spelling.</EmptyRow>
+              <EmptyRow colSpan={tracksExpiry ? 7 : 6}>
+                No stock matches. Clear a filter or check the spelling.
+              </EmptyRow>
             )}
             {rows.map((r) => {
               const low =
@@ -106,7 +111,8 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
                   <Td>
                     <span className="font-medium">{r.name}</span>
                     <Sub>
-                      <span className="code">{r.sku}</span>, {plural(r.batch_count, "batch", "batches")}
+                      <span className="code">{r.sku}</span>,{" "}
+                      {plural(r.batch_count, terms.batch.toLowerCase(), terms.batches)}
                     </Sub>
                   </Td>
                   <Td className="code">{r.warehouse}</Td>
@@ -117,20 +123,22 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
                   <Td align="right" className={low ? "text-bad font-semibold" : "font-medium"}>
                     {formatQty(r.available)}
                   </Td>
-                  <Td className="whitespace-nowrap">
-                    {days === null ? (
-                      <span className="text-faint">Does not expire</span>
-                    ) : (
-                      <>
-                        {formatDate(r.nearest_expiry)}{" "}
-                        {days <= 60 && (
-                          <Badge tone={days <= 30 ? "bad" : "warn"}>
-                            {days < 0 ? "expired" : `${plural(days, "day")} left`}
-                          </Badge>
-                        )}
-                      </>
-                    )}
-                  </Td>
+                  {tracksExpiry && (
+                    <Td className="whitespace-nowrap">
+                      {days === null ? (
+                        <span className="text-faint">Does not expire</span>
+                      ) : (
+                        <>
+                          {formatDate(r.nearest_expiry)}{" "}
+                          {days <= 60 && (
+                            <Badge tone={days <= 30 ? "bad" : "warn"}>
+                              {days < 0 ? "expired" : `${plural(days, "day")} left`}
+                            </Badge>
+                          )}
+                        </>
+                      )}
+                    </Td>
+                  )}
                   <Td align="right">{formatRupees(r.value)}</Td>
                 </Tr>
               );

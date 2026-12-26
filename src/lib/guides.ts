@@ -53,6 +53,11 @@ export const GUIDES = {
     "Each channel has a default warehouse that its orders are shipped from.",
     "Marketplaces send orders to the address shown, using a secret key. Sending the same order twice is harmless.",
   ],
+  settings: [
+    "The colour marks the current page, stage and day on every screen. Everyone sees the change on their next page.",
+    "The approval limit decides which purchase orders stop for a second person. Orders already submitted keep their status.",
+    "Every change here is written to the audit log with the old and new values.",
+  ],
   audit: [
     "Every change of state is recorded with who did it and when. Nobody can edit this list from the app.",
     "The history on each order is this same log, filtered to that order.",

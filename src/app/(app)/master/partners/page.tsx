@@ -9,8 +9,11 @@ import { requirePagePermission } from "@/server/session";
 export const metadata: Metadata = { title: "Customers & suppliers" };
 
 export default async function PartnersPage() {
-  await requirePagePermission("master:view");
-  const [customers, suppliers] = await Promise.all([listCustomers(), listSuppliers()]);
+  const user = await requirePagePermission("master:view");
+  const [customers, suppliers] = await Promise.all([
+    listCustomers(user.companyId),
+    listSuppliers(user.companyId),
+  ]);
   return (
     <>
       <PageHeader title="Customers & suppliers" guide="partners" />
