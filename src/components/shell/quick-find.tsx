@@ -9,11 +9,7 @@ import type { NavGroup } from "./nav-config";
 
 type Hit = { href: string; title: string; detail: string };
 
-/**
- * Jump to any screen or document by typing part of its name or number.
- * In an ERP people arrive holding a number (on an email, a docket, a phone call),
- * so "paste SO-2026-000123, press Enter" beats clicking through lists.
- */
+/** Command palette for screens, documents and products. */
 export function QuickFind({ groups }: { groups: NavGroup[] }) {
   const router = useRouter();
   const listId = useId();
@@ -56,7 +52,7 @@ export function QuickFind({ groups }: { groups: NavGroup[] }) {
     setSearching(true);
     timer.current = setTimeout(async () => {
       const found = await findRecords(value).catch(() => []);
-      if (request !== latest.current) return; // a newer keystroke already asked again
+      if (request !== latest.current) return; /* superseded by a later request */
       setRecords(found);
       setSearching(false);
     }, 200);

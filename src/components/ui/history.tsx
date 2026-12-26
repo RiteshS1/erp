@@ -1,7 +1,7 @@
 import { formatDateTime, humanize } from "@/lib/format";
 import { Card, CardHeader } from "./card";
 
-/** Audit actions are stored as "sales_order.ship"; people read "Shipped". */
+/** Display labels for audit actions. */
 const VERB: Record<string, string> = {
   create: "Created",
   confirm: "Confirmed",

@@ -6,9 +6,11 @@ import { batches } from "./inventory";
 import { products, suppliers, warehouses } from "./master";
 
 /**
- * Procure-to-pay:
- *   draft ─submit─▶ pending_approval ─approve─▶ approved ─receive─▶ partially_received ─▶ received
- * POs under the approval threshold skip straight to approved.
+ * Purchase order lifecycle:
+ *
+ *   draft -> pending_approval -> approved -> partially_received -> received
+ *
+ * Orders below the approval limit move from draft directly to approved.
  */
 export const purchaseOrderStatusEnum = pgEnum("purchase_order_status", [
   "draft",
@@ -60,12 +62,11 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     check("po_line_qty_positive", sql`${t.qtyOrdered} > 0`),
-    // Over-receiving is blocked at the database level.
     check("po_line_received_valid", sql`${t.qtyReceived} >= 0 and ${t.qtyReceived} <= ${t.qtyOrdered}`),
   ],
 );
 
-/** Goods Receipt Note — the warehouse's record of what actually arrived. */
+/** Goods receipt note: the record of what physically arrived against a purchase order. */
 export const goodsReceipts = pgTable("goods_receipts", {
   id: id(),
   number: text().notNull().unique(),

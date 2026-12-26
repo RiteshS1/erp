@@ -11,8 +11,8 @@ import { getCurrentUser } from "@/server/session";
 const LIMIT = 5;
 
 /**
- * Quick find. Each kind of record is searched only if the user may see it, so
- * search can never reveal more than the screens do.
+ * Quick find across documents and products. Each record type is searched only if the user
+ * may view it, so results never exceed what the screens expose.
  */
 export async function findRecords(query: string) {
   const user = await getCurrentUser();

@@ -62,7 +62,7 @@ describe("stock ledger", () => {
         }),
       ),
     ).rejects.toBeInstanceOf(InsufficientStockError);
-    expect((await stockOf(p.id, wh.id)).onHand).toBe(onHand); // whole transaction rolled back
+    expect((await stockOf(p.id, wh.id)).onHand).toBe(onHand); /* whole transaction rolled back */
   });
 
   it("requires a reason for adjustments and writes an audit entry", async () => {
@@ -106,7 +106,7 @@ describe("reservations under concurrency", () => {
     const { onHand, reserved } = await stockOf(p.id, wh.id);
     const available = onHand - reserved;
 
-    // 5 parallel "orders" each want 40% of what's available: at most 2 can succeed.
+    /* 5 parallel "orders" each want 40% of what's available: at most 2 can succeed. */
     const want = Math.floor(available * 0.4);
     const results = await Promise.allSettled(
       Array.from({ length: 5 }, () =>
@@ -129,7 +129,7 @@ describe("reservations under concurrency", () => {
     );
     const { rows } = await stockOf(p.id, wh.id);
     expect(allocations).toHaveLength(1);
-    // batch A (older) expires first
+    /* batch A (older) expires first */
     const chosen = rows.find((r) => r.id === allocations[0].stockLevelId)!;
     expect(chosen.onHand).toBeLessThan(Math.max(...rows.map((r) => r.onHand)));
   });
@@ -155,7 +155,7 @@ describe("inter-warehouse transfer", () => {
 
     await db.transaction((tx) => dispatchTransfer(tx, transfer.id, adminId, today));
     expect((await stockOf(p.id, from.id)).onHand).toBe(fromBefore.onHand - 120);
-    expect((await stockOf(p.id, to.id)).onHand).toBe(toBefore.onHand); // in transit: in neither warehouse
+    expect((await stockOf(p.id, to.id)).onHand).toBe(toBefore.onHand); /* in transit: in neither warehouse */
 
     await db.transaction((tx) => receiveTransfer(tx, transfer.id, adminId));
     expect((await stockOf(p.id, to.id)).onHand).toBe(toBefore.onHand + 120);

@@ -1,8 +1,4 @@
-/**
- * Seed: wipes and repopulates a NON-production database with demo data.
- *   pnpm db:seed        (dev DB)
- *   pnpm db:seed:test   (test DB, also run by Playwright global-setup)
- */
+/** Resets a non-production database and loads the demo company. */
 import { createHash } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { sql } from "drizzle-orm";
@@ -26,7 +22,6 @@ export async function seed(opts: { history?: boolean } = {}) {
     throw new Error("Refusing to seed what looks like a production database");
   }
 
-  // Wipe every table (CASCADE follows foreign keys). Order doesn't matter with one TRUNCATE.
   const tables = await db.execute<{ tablename: string }>(
     sql`select tablename from pg_tables where schemaname = 'public' and tablename not like '__drizzle%'`,
   );
@@ -76,8 +71,10 @@ export async function seed(opts: { history?: boolean } = {}) {
     })),
   );
 
-  // Opening stock: two batches per product at the central DC (different expiries
-  // so FEFO is visible), smaller quantities at the regional DCs and stores.
+  /*
+   * Opening stock: two batches per product at the central warehouse, smaller
+   * quantities elsewhere, with some products below their reorder point.
+   */
   const today = new Date();
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
@@ -102,7 +99,7 @@ export async function seed(opts: { history?: boolean } = {}) {
         ["BHW-DC", batchA, base],
         ["BHW-DC", batchB, base * 3],
         ["DEL-RDC", batchB, Math.round(base * 0.8)],
-        ["BLR-RDC", batchB, i % 4 === 0 ? Math.round(p.reorderPoint * 0.3) : base], // some low-stock lines
+        ["BLR-RDC", batchB, i % 4 === 0 ? Math.round(p.reorderPoint * 0.3) : base],
         ["MUM-DS1", batchB, 60 + i * 5],
         ["PUN-ST1", batchB, 40 + i * 3],
       ];
@@ -121,13 +118,11 @@ export async function seed(opts: { history?: boolean } = {}) {
     }
   });
 
-  // Integration tests skip history for speed and predictable stock numbers.
   const history = opts.history === false ? { orders: 0 } : await seedHistory();
 
   return { users: USERS.length, products: products.length, warehouses: warehouses.length, ...history };
 }
 
-// Run directly (not when imported by tests).
 if (process.argv[1]?.endsWith("seed.ts")) {
   seed()
     .then((r) => {

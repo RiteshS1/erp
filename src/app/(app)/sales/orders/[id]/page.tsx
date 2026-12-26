@@ -29,7 +29,7 @@ export default async function SalesOrderPage({ params }: PageProps<"/sales/order
   if (!data) notFound();
   const { order, lines, allocations, history } = data;
 
-  // UI shows only what the state machine AND the user's role allow. The server re-checks both.
+  /* Offer only the actions permitted by both the order status and the user's role. */
   const actions = availableActions(order.status).filter((a: SalesOrderAction) =>
     can(user.role, ACTION_PERMISSION[a]),
   );

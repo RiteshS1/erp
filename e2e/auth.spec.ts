@@ -17,7 +17,7 @@ test.describe("authentication & access control", () => {
     await page.getByLabel("Work email").fill("admin@aurora.test");
     await page.getByLabel("Password").fill("not-the-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    // (Next.js renders its own empty role="alert" route announcer, so filter by text.)
+    /* (Next.js renders its own empty role="alert" route announcer, so filter by text.) */
     await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password." })).toBeVisible();
   });
 

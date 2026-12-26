@@ -1,7 +1,4 @@
-/**
- * Display formatting. The time zone is pinned to India on purpose: servers
- * usually run in UTC, so without it a 1 a.m. dispatch would show yesterday's date.
- */
+/** Display formatting. The time zone is pinned to India so that output does not depend on the server. */
 const TZ = "Asia/Kolkata";
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", {

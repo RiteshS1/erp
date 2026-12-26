@@ -26,8 +26,8 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 }
 
 /**
- * One place decides the colour of every status, and colour carries one meaning each:
- * grey = not started or dropped, blue = moving, orange = someone must act, green = done.
+ * Status colours: neutral for not started or cancelled, blue for in progress, orange for
+ * action required, green for complete.
  */
 const STATUS_TONE: Record<string, Tone> = {
   draft: "neutral",

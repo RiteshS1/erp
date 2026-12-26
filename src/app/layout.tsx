@@ -3,8 +3,7 @@ import { Archivo } from "next/font/google";
 import { PRODUCT } from "@/lib/brand";
 import "./globals.css";
 
-// One variable family for everything. Its width axis gives us wide titles and
-// narrow codes without loading a second typeface.
+/* One variable family; its width axis covers titles and codes. */
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin", "latin-ext"], axes: ["wdth"] });
 
 export const metadata: Metadata = {

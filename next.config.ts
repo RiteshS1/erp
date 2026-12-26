@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 /**
- * cacheComponents: nothing is cached unless asked for. The static frame of a page is sent
- * at once, and parts that need the user or the database stream in after it.
- * For an ERP that is the right default: a stale stock figure is worse than a slightly slower one.
+ * Cache Components: data is dynamic unless explicitly cached. Static page frames are
+ * prerendered and request-dependent sections stream in behind Suspense, so stock and
+ * order figures are never served stale.
  */
 const nextConfig: NextConfig = {
   cacheComponents: true,

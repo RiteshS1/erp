@@ -16,10 +16,7 @@ import {
 import { containsPattern } from "@/lib/like";
 import type { SalesOrderStatus } from "./state";
 
-/**
- * READS for the sales screens. Writes live in service.ts. Keeping them apart lets a
- * query join whatever a screen needs without touching the rules.
- */
+/** Read models for the sales screens. Writes live in service.ts. */
 export async function listSalesOrders(filters: {
   status?: SalesOrderStatus;
   channel?: string;
@@ -38,7 +35,6 @@ export async function listSalesOrders(filters: {
     );
   }
 
-  // Pagination is mandatory in an ERP: a busy D2C channel creates thousands of orders a day.
   const rows = await db
     .select({
       id: salesOrders.id,
@@ -64,7 +60,7 @@ export async function listSalesOrders(filters: {
   return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }
 
-/** How many orders sit in each status, for the tabs. GROUP BY: one query, not six. */
+/** Number of orders in each status. */
 export async function countSalesOrdersByStatus() {
   const rows = await db
     .select({ status: salesOrders.status, n: count() })

@@ -6,18 +6,17 @@ import { formatDate, formatRupees, plural } from "@/lib/format";
 
 type Day = { day: string; revenue: number; orders: number };
 
-/** Round the axis up to a multiple of a power of ten that halves cleanly, so gridlines carry readable numbers. */
+/** Round the axis maximum up to a value that halves cleanly. */
 function niceMax(v: number) {
   const pow = 10 ** Math.floor(Math.log10(Math.max(1, v)));
   return ([1, 2, 4, 6, 8, 10].find((m) => v <= m * pow) ?? 10) * pow;
 }
 
-/** Sales per day. One series, so one neutral colour; today is the yellow one. */
+/** Sales per day. The headline shows the period total, or the day being pointed at. */
 export function SalesChart({ days }: { days: Day[] }) {
   const last = days.length - 1;
   const [picked, setPicked] = useState<number | null>(null);
   const max = niceMax(Math.max(...days.map((d) => d.revenue)));
-  // Nothing picked: the headline is the whole period. Pointing at a day swaps it for that day.
   const day = picked === null ? null : days[picked];
   const revenue = day?.revenue ?? days.reduce((sum, d) => sum + d.revenue, 0);
   const orders = day?.orders ?? days.reduce((sum, d) => sum + d.orders, 0);
@@ -56,7 +55,6 @@ export function SalesChart({ days }: { days: Day[] }) {
             <div key={t} className="border-line absolute inset-x-0 border-t" style={{ top: `${t}%` }} />
           ))}
           {days.map((d, i) => (
-            // The whole column is the hover target, not just the bar.
             <div
               key={d.day}
               onPointerEnter={() => setPicked(i)}

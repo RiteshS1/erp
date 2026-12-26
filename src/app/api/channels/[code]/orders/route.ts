@@ -3,9 +3,11 @@ import { DomainError } from "@/lib/errors";
 import { authenticateChannel, channelOrderSchema, ingestChannelOrder } from "@/modules/sales/ingest";
 
 /**
- * POST /api/channels/AMZ/orders
- * Headers: x-api-key: <channel key>
- * 201 = created, 200 = already imported (idempotent replay), 4xx = caller's fault.
+ * POST /api/channels/:code/orders
+ * Header: x-api-key
+ *
+ * 201 order created, 200 already imported, 401 invalid key, 409 valid but cannot be
+ * fulfilled (e.g. insufficient stock), 422 invalid payload.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/channels/[code]/orders">) {
   const { code } = await ctx.params;
@@ -38,7 +40,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/channels/[c
     );
   } catch (err) {
     if (err instanceof DomainError) {
-      // 409 Conflict: the request was valid but can't be fulfilled right now (e.g. no stock).
       return Response.json({ error: err.message, code: err.code }, { status: 409 });
     }
     console.error(err);

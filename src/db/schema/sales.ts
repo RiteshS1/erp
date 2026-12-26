@@ -18,13 +18,12 @@ import { batches } from "./inventory";
 import { customers, products, salesChannels, warehouses } from "./master";
 
 /**
- * Order lifecycle (a STATE MACHINE — see src/modules/sales/state.ts):
+ * Sales order lifecycle; transitions are defined in src/modules/sales/state.ts.
  *
- *   draft ──confirm──▶ confirmed ──pack──▶ packed ──ship──▶ shipped ──deliver──▶ delivered
- *     │                   │                  │
- *     └──────cancel───────┴───────cancel─────┘
+ *   draft -> confirmed -> packed -> shipped -> delivered
+ *   draft, confirmed and packed orders may be cancelled
  *
- * confirm = reserve stock (FEFO), ship = stock physically leaves the building.
+ * Confirming reserves stock; shipping removes it from the warehouse.
  */
 export const salesOrderStatusEnum = pgEnum("sales_order_status", [
   "draft",
@@ -52,7 +51,7 @@ export const salesOrders = pgTable(
     channelId: uuid()
       .notNull()
       .references(() => salesChannels.id),
-    /** The channel's own order id (e.g. Amazon order id). */
+    /** Order id assigned by the external channel. Unique per channel, which makes imports idempotent. */
     externalRef: text(),
     customerId: uuid().references(() => customers.id),
     warehouseId: uuid()
@@ -73,7 +72,6 @@ export const salesOrders = pgTable(
     ...timestamps,
   },
   (t) => [
-    // IDEMPOTENCY: a marketplace webhook retried 3 times must create ONE order.
     unique("sales_orders_channel_external_ref").on(t.channelId, t.externalRef),
     index().on(t.status, t.orderDate),
     index().on(t.customerId),
@@ -104,7 +102,7 @@ export const salesOrderLines = pgTable(
   ],
 );
 
-/** Which batches were reserved for which order line (result of FEFO allocation). */
+/** Batches reserved for each order line by FEFO allocation. */
 export const salesOrderAllocations = pgTable(
   "sales_order_allocations",
   {

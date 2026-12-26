@@ -1,18 +1,15 @@
 /**
- * FEFO — First Expiry, First Out.
+ * FEFO (first expired, first out) allocation.
  *
- * For perishable FMCG goods we always ship the batch that expires soonest, so
- * stock doesn't rot on the shelf. (FIFO, by arrival date, is the non-perishable
- * equivalent.) We also refuse batches too close to expiry: a supermarket won't
- * accept biscuits that expire next week.
- *
- * Pure function => exhaustively unit tested without a database.
+ * Picks the batches that expire soonest and skips any that would leave the customer with
+ * less than the required remaining shelf life. Stock without an expiry date is used last.
+ * Pure function, with no database access.
  */
 export type AvailableBatch = {
   stockLevelId: string;
   batchId: string | null;
-  expiryDate: string | null; // ISO date; null = does not expire
-  available: number; // onHand - reserved
+  expiryDate: string | null; /* ISO date; null when the batch does not expire */
+  available: number;
 };
 
 export type Allocation = { stockLevelId: string; batchId: string | null; qty: number };
@@ -33,7 +30,6 @@ export function allocateFefo(
     .filter((b) => b.available > 0)
     .filter((b) => b.expiryDate === null || b.expiryDate > cutoff)
     .sort((a, b) => {
-      // soonest expiry first; non-expiring stock last
       if (a.expiryDate === b.expiryDate) return 0;
       if (a.expiryDate === null) return 1;
       if (b.expiryDate === null) return -1;

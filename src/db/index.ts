@@ -4,19 +4,11 @@ import { env } from "@/lib/env";
 import * as schema from "./schema";
 
 /**
- * THE DATABASE CONNECTION. Every query in the app goes through the `db` exported here.
+ * Database client.
  *
- *   your code -> drizzle (builds SQL, knows the types) -> postgres (driver, sends it) -> PostgreSQL
- *
- * Drizzle is the ORM: `db.select().from(products)` is checked by the compiler, and values
- * are sent separately from the SQL text, which prevents SQL injection.
- * Interview guide: docs/interview/03-orm-and-drizzle.md
- *
- * One connection POOL per server process. Opening a connection is slow, so a few stay
- * open and queries borrow them.
- *
- * In dev, Next.js hot-reloads modules; without the globalThis cache every reload
- * would open a NEW pool and you'd exhaust Postgres' max_connections in minutes.
+ * Exposes a single Drizzle instance over one connection pool per server process. The pool
+ * is cached on globalThis in development because hot reloading re-evaluates modules and
+ * would otherwise open a new pool on every change.
  */
 const globalForDb = globalThis as unknown as { pg?: ReturnType<typeof postgres> };
 
@@ -30,6 +22,6 @@ if (env.NODE_ENV !== "production") globalForDb.pg = client;
 
 export const db = drizzle(client, { schema, casing: "snake_case" });
 export type DB = typeof db;
-/** A transaction handle has the same query API as `db`. */
+/** A transaction handle exposes the same query API as `db`. */
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type DbOrTx = DB | Tx;

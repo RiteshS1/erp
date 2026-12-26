@@ -5,7 +5,7 @@ import { NAV } from "./nav-config";
 import { QuickFind } from "./quick-find";
 import { SidebarNav } from "./sidebar-nav";
 
-/** Only the screens this role may open. getCurrentUser is cached per request, so calling it thrice is one query. */
+/** Navigation entries the current role may open. */
 async function allowedNav() {
   const user = await getCurrentUser();
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(user?.role, i.permission)) })).filter(

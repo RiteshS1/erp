@@ -1,8 +1,8 @@
 import { boolean, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /**
- * Tables required by Better Auth (user / session / account / verification).
- * `role` is our addition: it drives role-based access control (see src/lib/rbac.ts).
+ * Better Auth tables (user, session, account, verification). `role` is an application
+ * field that drives role-based access control; see src/lib/rbac.ts.
  */
 export const roleEnum = pgEnum("role", [
   "admin",

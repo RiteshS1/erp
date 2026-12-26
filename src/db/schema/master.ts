@@ -3,16 +3,20 @@ import { sql } from "drizzle-orm";
 import { id, money, timestamps } from "./_helpers";
 
 /**
- * MASTER DATA — the slow-changing "nouns" every transaction points at.
- * Bad master data (duplicate SKUs, wrong tax rates) poisons every report
- * downstream, which is why ERPs guard it with validation and permissions.
+ * Master data: slow-changing reference records that every transaction points to.
+ *
+ * Warehouse types:
+ *   central_dc    receives from suppliers and feeds other locations
+ *   regional_dc   serves distributors in a zone
+ *   dark_store    urban fulfilment point for direct-to-consumer orders
+ *   retail_store  company-owned outlet
  */
 
 export const warehouseTypeEnum = pgEnum("warehouse_type", [
-  "central_dc", // central distribution centre — receives from suppliers
-  "regional_dc", // regional depot — serves distributors in a zone
-  "dark_store", // small urban fulfilment point for quick-commerce / D2C
-  "retail_store", // own retail outlet (POS)
+  "central_dc",
+  "regional_dc",
+  "dark_store",
+  "retail_store",
 ]);
 
 export const warehouses = pgTable("warehouses", {
@@ -21,7 +25,7 @@ export const warehouses = pgTable("warehouses", {
   name: text().notNull(),
   type: warehouseTypeEnum().notNull(),
   city: text().notNull(),
-  /** Indian state code. Same state as customer => CGST+SGST, else IGST. */
+  /** GST state code. Same state as the customer means CGST + SGST, otherwise IGST. */
   stateCode: text().notNull(),
   isActive: boolean().notNull().default(true),
   ...timestamps,
@@ -35,18 +39,18 @@ export const products = pgTable(
     name: text().notNull(),
     brand: text().notNull(),
     category: text().notNull(),
-    /** EAN-13 barcode, scanned at warehouses and POS. */
+    /** EAN-13 barcode. */
     barcode: text().unique(),
-    /** HSN code — required on GST invoices. */
+    /** HSN code, required on GST invoices. */
     hsnCode: text().notNull(),
-    /** GST rate in basis points: 1800 = 18%. Integers avoid float rounding. */
+    /** GST rate in basis points (1800 = 18%). */
     gstRateBps: integer().notNull(),
-    /** Base unit is always "each"; FMCG ships in cases, e.g. 24 per case. */
+    /** Base unit of measure is always one each; cases are a multiple of it. */
     unitsPerCase: integer().notNull().default(1),
-    mrp: money().notNull(), // maximum retail price (printed on pack)
-    sellingPrice: money().notNull(), // default B2B price
+    mrp: money().notNull() /* maximum retail price */,
+    sellingPrice: money().notNull(),
     costPrice: money().notNull(),
-    /** FMCG goods expire: batch tracking enables FEFO picking and recalls. */
+    /** Batch tracking enables expiry-based picking and recalls. */
     isBatchTracked: boolean().notNull().default(true),
     shelfLifeDays: integer(),
     reorderPoint: integer().notNull().default(0),
@@ -77,10 +81,10 @@ export const suppliers = pgTable("suppliers", {
 });
 
 export const customerTypeEnum = pgEnum("customer_type", [
-  "distributor", // general trade: sells on to kirana stores
-  "modern_trade", // supermarket chains
+  "distributor",
+  "modern_trade",
   "retailer",
-  "consumer", // D2C / marketplace end customer
+  "consumer",
 ]);
 
 export const customers = pgTable("customers", {
@@ -92,7 +96,7 @@ export const customers = pgTable("customers", {
   stateCode: text().notNull(),
   email: text(),
   phone: text(),
-  /** Credit limit in minor units. Shown on screen, not enforced yet (see docs/roadmap.md). */
+  /** Credit limit in minor units. Informational; not enforced at order entry. */
   creditLimit: money().notNull().default(0),
   paymentTermsDays: integer().notNull().default(0),
   isActive: boolean().notNull().default(true),
@@ -102,9 +106,8 @@ export const customers = pgTable("customers", {
 export const channelTypeEnum = pgEnum("channel_type", ["b2b", "d2c", "marketplace", "pos"]);
 
 /**
- * A sales channel is WHERE an order came from. One ERP, many channels:
- * distributor orders, our website, Amazon/Flipkart, our own stores.
- * All of them draw from the same stock — that's the whole point.
+ * Origin of a sales order: distributor, own website, marketplace or own store. All
+ * channels draw on the same stock.
  */
 export const salesChannels = pgTable("sales_channels", {
   id: id(),
@@ -112,7 +115,7 @@ export const salesChannels = pgTable("sales_channels", {
   name: text().notNull(),
   type: channelTypeEnum().notNull(),
   defaultWarehouseId: uuid().references(() => warehouses.id),
-  /** Hashed API key for channels that push orders to us (webhooks). */
+  /** SHA-256 hash of the API key, for channels that push orders to the system. */
   apiKeyHash: text(),
   isActive: boolean().notNull().default(true),
   ...timestamps,

@@ -1,9 +1,6 @@
 /**
- * Generates ~45 days of realistic multi-channel order history (plus a few open
- * purchase orders) by calling the REAL services, so every demo record obeys the
- * same rules as production: FEFO reservations, GST, ledger movements, audit log.
- *
- * Deterministic: a seeded PRNG means every run produces the same history.
+ * Generates demo order history and open purchase orders through the application services,
+ * so that demo records follow the same rules as real ones. Output is deterministic.
  */
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -49,7 +46,7 @@ export async function seedHistory(opts: { days?: number } = {}) {
   const suppliers = Object.fromEntries((await db.select().from(s.suppliers)).map((x) => [x.code, x]));
   const warehouses = Object.fromEntries((await db.select().from(s.warehouses)).map((w) => [w.code, w]));
 
-  // Relative channel weights: GT is the volume driver for FMCG, D2C/marketplaces are many small orders.
+  /* Relative share of orders per channel. */
   const mix = ["GT", "GT", "GT", "MT", "MT", "D2C", "D2C", "AMZ", "AMZ", "AMZ", "FLK", "FLK", "POS", "POS"];
   let created = 0;
 
@@ -88,7 +85,7 @@ export async function seedHistory(opts: { days?: number } = {}) {
             lines,
             actorId: b2b ? users.sales : null,
           });
-          // Age of the order decides how far through the lifecycle it got.
+          /* The age of an order determines how far it has progressed. */
           if (!(d === 0 && n % 3 === 0)) await confirmSalesOrder(tx, order.id, users.sales, iso);
           if (d >= 1 || (d === 0 && n % 3 === 2)) await packSalesOrder(tx, order.id, users.warehouse);
           if (d >= 1) await shipSalesOrder(tx, order.id, users.warehouse);
@@ -107,12 +104,12 @@ export async function seedHistory(opts: { days?: number } = {}) {
         });
         created++;
       } catch (err) {
-        if (!(err instanceof DomainError)) throw err; // out of stock on a busy day: skip, like a real lost sale
+        if (!(err instanceof DomainError)) throw err; /* insufficient stock: skip this order */
       }
     }
   }
 
-  // Open purchasing work for the demo: one PO awaiting approval, one awaiting delivery.
+  /* Open purchase orders: one awaiting approval, one awaiting delivery. */
   await db.transaction(async (tx) => {
     const cola = products.find((p) => p.sku === "BEV-COLA-750")!;
     const big = await createPurchaseOrder(tx, {

@@ -1,5 +1,4 @@
-# Dependabot opens PRs to update dependencies weekly. CI runs on each one, so
-# you merge updates with confidence instead of letting them rot for a year.
+# Weekly dependency updates. Minor and patch releases are grouped into one pull request.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,7 +6,6 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     groups:
-      # one PR for all minor/patch bumps instead of 30 separate PRs
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions

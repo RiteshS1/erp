@@ -1,11 +1,11 @@
-## What & why
+## Summary
 
-<!-- What does this change do, and what business problem does it solve? -->
+<!-- What changes, and why. -->
 
 ## Type
 
-- [ ] feat — new capability
-- [ ] fix — bug fix
+- [ ] feat - new capability
+- [ ] fix - bug fix
 - [ ] chore / refactor / docs / test / ci
 
 ## How it was tested

@@ -8,9 +8,8 @@ import { cn } from "./cn";
 const WIDTH = 272;
 
 /**
- * A word with its explanation attached. Opens on hover, keyboard focus or tap and
- * closes with Escape. It is a <button> so it works without a mouse, and it renders
- * into <body> because table wrappers scroll and would cut a nested tooltip off.
+ * Glossary term with a tooltip that opens on hover, focus or tap and closes with Escape.
+ * Rendered in a portal so that scrolling containers do not clip it.
  */
 export function Term({
   id,
@@ -32,14 +31,14 @@ export function Term({
     clearTimeout(closing.current);
     const r = button.current!.getBoundingClientRect();
     const left = Math.max(8, Math.min(r.left, window.innerWidth - WIDTH - 8));
-    // Flip above the word when there is no room underneath.
+    /* Place above when there is no room below. */
     setPos(
       r.bottom > window.innerHeight - 140
         ? { left, bottom: window.innerHeight - r.top + 6 }
         : { left, top: r.bottom + 6 },
     );
   }
-  // A short delay lets the pointer travel onto the tooltip without it vanishing.
+  /* Delay closing so the pointer can reach the tooltip. */
   const hideSoon = () => {
     closing.current = setTimeout(() => setPos(null), 120);
   };

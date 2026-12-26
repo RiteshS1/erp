@@ -38,7 +38,7 @@ export default async function SalesOrdersPage({ searchParams }: PageProps<"/sale
     listSalesOrders({ status, channel, q, page }),
     countSalesOrdersByStatus(),
   ]);
-  // Counts cover all orders, so hide them while a search narrows the list.
+  /* Counts cover all orders and are hidden while a search is active. */
   const countOf = (s: SalesOrderStatus) => (q || channel ? undefined : (counts.get(s) ?? 0));
 
   return (

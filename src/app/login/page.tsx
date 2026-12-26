@@ -34,7 +34,7 @@ export default function LoginPage() {
   );
 }
 
-/** A real carton label for a real product in the demo data: everything on it is a field in the system. */
+/** Carton label illustration built from a product in the demo data. */
 function CartonLabel() {
   const p = PRODUCTS[0];
   const rows = [
@@ -45,7 +45,7 @@ function CartonLabel() {
     ["Shelf life", `${p.shelfLifeDays} days`],
     ["Case", `${p.unitsPerCase} units`],
   ];
-  // Bar widths come from the SKU's characters, so each product would get its own pattern.
+  /* Bar widths are derived from the SKU. */
   const bars = [...p.sku.repeat(9)].map((c) => (c.charCodeAt(0) % 4) + 1);
   return (
     <div className="bg-surface text-ink w-full max-w-md -rotate-2 rounded-sm p-8 shadow-[0_12px_32px_rgb(24_25_27/0.18)]">

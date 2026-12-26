@@ -1,7 +1,7 @@
 import { Button } from "./button";
 import { Input, Select } from "./form";
 
-/** A plain GET form: filters live in the URL, work without JavaScript, and are bookmarkable. */
+/** Search form submitted by GET, so filters are kept in the URL. */
 export function FilterBar({
   action,
   q,
@@ -17,7 +17,7 @@ export function FilterBar({
 }) {
   return (
     <form action={action} className="border-line flex flex-wrap items-center gap-2 border-b px-4 py-3">
-      {/* Fixed-width wrappers: the base control is w-full, so the container sets the width. */}
+      {/* Controls are full width; the wrapper sets the width. */}
       <div className="w-full sm:w-64">
         <Input name="q" type="search" defaultValue={q} placeholder={placeholder} aria-label="Search" />
       </div>

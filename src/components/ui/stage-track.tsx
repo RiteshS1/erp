@@ -2,10 +2,7 @@ import { Check } from "lucide-react";
 import type { Flow } from "@/lib/flows";
 import { cn } from "./cn";
 
-/**
- * Where a document is, what that means, and what happens next.
- * This is the signature of the interface: the yellow block is always "you are here".
- */
+/** Progress of a document through its lifecycle, with the current stage and the next step. */
 export function StageTrack({ flow, status }: { flow: Flow; status: string }) {
   const current = flow.stages.findIndex((s) => s.status === status);
   if (current === -1) {

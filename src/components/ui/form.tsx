@@ -28,7 +28,7 @@ export function Field({
   label: string;
   htmlFor: string;
   hint?: ReactNode;
-  /** Glossary entry for jargon in the label. Kept outside <label> so clicking it doesn't focus the field. */
+  /** Glossary entry for the label. Rendered outside <label> so that opening it does not focus the field. */
   help?: GlossaryId;
   children: ReactNode;
 }) {

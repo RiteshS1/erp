@@ -1,33 +1,27 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# CI — Continuous Integration
-# Runs on every pull request and every push to main. Its job is to answer ONE
-# question before code is merged: "is this change safe?"
+# Continuous integration: runs on every pull request and on every push to main.
 #
-# Jobs run IN PARALLEL on separate fresh VMs (runners). The fast `quality` job
-# fails in ~1 min on a lint error, without waiting for the slower E2E job.
-# Line by line: docs/learning/03-ci-cd-github-actions.md
-# Interview guide: docs/interview/04-ci-cd.md
-# ─────────────────────────────────────────────────────────────────────────────
+#   quality       lint, formatting, types and unit tests
+#   integration   services against PostgreSQL
+#   e2e           Playwright against a production build
+#
+# Jobs run in parallel. Credentials below belong to throwaway service containers.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch: # adds a "Run workflow" button in the Actions tab
+  workflow_dispatch:
 
-# Push a new commit to a PR -> cancel the now-outdated run instead of wasting minutes.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Least privilege: the workflow's GITHUB_TOKEN can only read the repo.
 permissions:
   contents: read
 
 env:
   NODE_VERSION: 26
-  # Throwaway credentials for the service container below — not real secrets.
   DATABASE_URL: postgres://erp:erp@localhost:5433/erp_test
   BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-12345678
   BETTER_AUTH_URL: http://localhost:3100
@@ -40,12 +34,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6 # reads the pnpm version from package.json "packageManager"
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm # caches the pnpm store keyed on pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile # fail if the lockfile is out of date
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
@@ -55,7 +49,6 @@ jobs:
     name: Integration tests (Postgres)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # A real Postgres 18 runs as a sidecar container for this job only.
     services:
       postgres:
         image: postgres:18-alpine
@@ -101,7 +94,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # Browsers are ~150MB; cache them keyed on the exact Playwright version.
       - name: Get Playwright version
         id: pw
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
@@ -118,7 +110,6 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      # Cache Next.js' incremental build output between runs.
       - name: Cache Next.js build
         uses: actions/cache@v6
         with:
@@ -132,8 +123,6 @@ jobs:
         env:
           E2E_DATABASE_URL: ${{ env.DATABASE_URL }}
 
-      # On failure, download this artifact from the run page and open the HTML report:
-      # every failed test has a screenshot and a full trace (DOM, network, console).
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

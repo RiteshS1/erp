@@ -3,7 +3,7 @@ import { poActions } from "@/modules/purchasing/state";
 import { availableActions } from "@/modules/sales/state";
 import { PURCHASE_FLOW, SALES_FLOW, TRANSFER_FLOW } from "./flows";
 
-// The explanations must not drift from the real state machines.
+/* Lifecycle descriptions must match the state machines. */
 describe("flow descriptions match the state machines", () => {
   it("a sales stage promises a next step exactly when one exists", () => {
     for (const s of SALES_FLOW.stages) {

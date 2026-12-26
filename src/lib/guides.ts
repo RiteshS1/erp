@@ -1,8 +1,4 @@
-/**
- * "How this works" notes, one per screen. Collapsed by default: a new joiner opens
- * them, a daily user never sees them. Each point must say something the screen
- * itself does not already show.
- */
+/** Contextual help, one entry per screen, shown in a collapsed panel under the page title. */
 export const GUIDES = {
   salesOrders: [
     "Orders from every channel land in this one list, because they all sell from the same stock.",

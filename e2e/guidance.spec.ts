@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, loginAs, test } from "./fixtures";
 
-/** The shortcut works once React has hydrated, so press until the dialog answers. */
+/** Retries until hydration has attached the keyboard shortcut. */
 async function openQuickFind(page: Page) {
   const box = page.getByRole("combobox", { name: "Find" });
   await expect(async () => {
@@ -36,7 +36,7 @@ test("quick find opens a document by number", async ({ page }) => {
 });
 
 test("quick find never shows records the role cannot open", async ({ page }) => {
-  await loginAs(page, "sales@aurora.test"); // sales has no purchasing access
+  await loginAs(page, "sales@aurora.test"); /* sales has no purchasing access */
   await (await openQuickFind(page)).fill("PO-20");
   await expect(page.getByText(/Nothing matches/)).toBeVisible();
 });

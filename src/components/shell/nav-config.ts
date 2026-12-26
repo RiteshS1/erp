@@ -1,6 +1,6 @@
 import type { Permission } from "@/lib/rbac";
 
-/** Icons are names, not components, so this file stays plain data (E2E tests import it too). */
+/** Icons are referenced by name so that this file remains plain data. */
 export type NavIcon =
   | "today"
   | "help"
@@ -17,17 +17,14 @@ export type NavIcon =
 export type NavItem = {
   href: string;
   label: string;
-  /** Shown in search results, so people can find a screen by what they want to do. */
+  /** Shown in quick find results. */
   purpose: string;
   icon: NavIcon;
   permission: Permission;
 };
 export type NavGroup = { label: string; items: NavItem[] };
 
-/**
- * The sidebar is data, filtered by the user's permissions at render time.
- * Groups are named after the job (sell, store, buy), in the order goods and money flow.
- */
+/** Navigation, grouped by business function and filtered by permission at render time. */
 export const NAV: NavGroup[] = [
   {
     label: "Start",

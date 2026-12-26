@@ -8,14 +8,15 @@ import { parseRupeesToMinor } from "@/lib/money";
 import { confirmSalesOrder, createSalesOrder } from "./service";
 
 /**
- * Inbound order from an external channel (marketplace / website webhook).
+ * Order intake from external channels (marketplace or website webhook).
  *
- * Integration rules every ERP must follow:
- *  1. AUTHENTICATE the caller (per-channel API key, compared in constant time).
- *  2. VALIDATE the payload strictly — never trust external JSON.
- *  3. Be IDEMPOTENT — webhooks are delivered "at least once"; a retry must not
- *     create a second order. The (channel_id, external_ref) unique index makes
- *     this safe even when two retries arrive at the same millisecond.
+ *  - Authentication: per-channel API key, compared in constant time.
+ *  - Validation: strict schema for the external payload.
+ *  - Idempotency: webhooks are delivered at least once. The unique index on
+ *    (channel_id, external_ref) guarantees a single order per external id, even when
+ *    retries arrive concurrently.
+ *
+ * Accepted orders are confirmed immediately, so stock is reserved or the import fails.
  */
 export const channelOrderSchema = z.object({
   externalRef: z.string().min(1).max(100),
@@ -47,7 +48,6 @@ export async function authenticateChannel(code: string, apiKey: string | null) {
   if (!channel?.isActive || !channel.apiKeyHash) return null;
   const given = Buffer.from(createHash("sha256").update(apiKey).digest("hex"));
   const expected = Buffer.from(channel.apiKeyHash);
-  // timingSafeEqual: a normal === leaks how many leading characters matched via response time.
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   return channel;
 }
@@ -76,17 +76,16 @@ export async function ingestChannelOrder(channelId: string, payload: ChannelOrde
           qty: l.qty,
           unitPrice: l.unitPrice ? parseRupeesToMinor(l.unitPrice) : undefined,
         })),
-        actorId: null, // system user
+        actorId: null,
       });
-      // Marketplace orders are auto-confirmed: stock is reserved immediately or the import fails.
       await confirmSalesOrder(tx, o.id, null, today);
-      // Re-read: `o` was captured before confirmation and still says "draft".
+      /* Re-read to return the confirmed status. */
       const [confirmed] = await tx.select().from(salesOrders).where(eq(salesOrders.id, o.id));
       return confirmed;
     });
     return { order, created: true };
   } catch (err) {
-    // Lost a race with a concurrent retry of the same webhook: return the winner's order.
+    /* A concurrent retry imported the order first. */
     if (err instanceof DomainError && err.code === "DUPLICATE_EXTERNAL_REF") {
       const winner = await findByExternalRef(channelId, payload.externalRef);
       if (winner) return { order: winner, created: false };

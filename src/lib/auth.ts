@@ -6,11 +6,11 @@ import * as schema from "@/db/schema";
 import { env } from "@/lib/env";
 
 /**
- * Authentication = WHO you are (Better Auth, sessions in Postgres).
- * Authorization  = WHAT you may do (our RBAC in src/lib/rbac.ts).
+ * Authentication (Better Auth, database sessions). Authorisation is handled separately in
+ * src/lib/rbac.ts.
  *
- * Public sign-up is disabled: in a company ERP, accounts are provisioned by an
- * admin (or synced from the company's identity provider), never self-registered.
+ * Public sign-up is disabled: accounts are provisioned, never self-registered. Sessions
+ * last 12 hours. `nextCookies` must remain the last plugin.
  */
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -26,7 +26,7 @@ export const auth = betterAuth({
   }),
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },
   session: {
-    expiresIn: 60 * 60 * 12, // a working day
+    expiresIn: 60 * 60 * 12,
     updateAge: 60 * 60,
   },
   user: {
@@ -35,5 +35,5 @@ export const auth = betterAuth({
       isActive: { type: "boolean", input: false, required: false, defaultValue: true },
     },
   },
-  plugins: [nextCookies()], // must be last
+  plugins: [nextCookies()],
 });

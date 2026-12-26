@@ -7,7 +7,7 @@ describe("format", () => {
     expect(formatDate(null)).toBe("Not set");
   });
   it("renders timestamps in Indian time, not server time", () => {
-    // 20:30 UTC on the 25th is 02:00 on the 26th in India.
+    /* 20:30 UTC on the 25th is 02:00 on the 26th in India. */
     expect(formatDateTime(new Date("2026-12-25T20:30:00Z"))).toMatch(/^26 Dec, 2:00/);
   });
   it("groups rupees the Indian way without paise", () => {

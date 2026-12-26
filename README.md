@@ -1,17 +1,15 @@
-# Godown
+# Custom ERP
 
-_Godown is the Indian word for a warehouse._
+A multi-channel, multi-warehouse ERP covering sales, inventory, purchasing and administration.
+I built it while learning how to set up roles, day-to-day operations and role-based access control (RBAC)
+in business software.
 
-A multi-channel, multi-warehouse **ERP for a mid-size FMCG / e-commerce company**, built as a
-learning project to show _how real ERP software is designed, tested and shipped_.
-
-> Demo company (made up): **Aurora Consumer Goods** (~700 employees) sells snacks, beverages, personal
-> and home care through distributors, supermarkets, its own website, Amazon/Flipkart and its own stores,
-> from 5 warehouses, with Indian GST.
+The demo company, Aurora Consumer Goods, is fictional: it sells through distributors, supermarkets, its own
+website, marketplaces and its own stores, from five warehouses, under Indian GST.
 
 [![CI](https://github.com/RiteshS1/erp/actions/workflows/ci.yml/badge.svg)](https://github.com/RiteshS1/erp/actions/workflows/ci.yml)
 
-## What it does today
+## Features
 
 | Module                      | Highlights                                                                                                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -20,25 +18,6 @@ learning project to show _how real ERP software is designed, tested and shipped_
 | **Inventory**               | Append-only stock ledger · batch & expiry tracking · reservations · inter-warehouse transfers with in-transit state · adjustments with reasons · stock on hand with expiry warnings               |
 | **Purchasing**              | POs with ₹1 lakh approval threshold and separation of duties · reorder suggestions in whole cases · GRNs with batch/expiry, partial deliveries, over-receipt blocked                              |
 | **Platform**                | Role-based access (7 roles, separation of duties) · audit log · gap-free document numbers · dashboard KPIs in SQL                                                                                 |
-
-## Learn from this repo
-
-Start here, in order:
-
-1. [What an ERP is and how a company uses this one](docs/learning/01-what-is-an-erp.md)
-2. [Architecture & tech stack: why, and the alternatives](docs/learning/02-architecture-and-stack.md)
-3. [CI/CD with GitHub Actions, line by line](docs/learning/03-ci-cd-github-actions.md)
-4. [Deployment options and safe migrations](docs/learning/04-deployment.md)
-5. [Data-integrity patterns (and what breaks without them)](docs/learning/05-data-integrity-patterns.md)
-6. [Testing strategy](docs/learning/06-testing-strategy.md)
-
-**Preparing for an interview?** The [interview guides](docs/interview) cover Docker, PostgreSQL and SQL, ORM and
-Drizzle, CI/CD, and one click from browser to database, with questions and answers.
-
-The look and wording of the app follow the [design system](docs/design.md).
-
-Decisions are recorded as [ADRs](docs/adr), and upcoming work is in the [roadmap](docs/roadmap.md).
-The git history is meant to be read too: one task per commit, in [Conventional Commits](https://www.conventionalcommits.org) style.
 
 ## Run it locally
 
@@ -83,11 +62,10 @@ src/
   app/                  routes (UI pages, server actions wiring, API routes)
   components/           design system (ui/) and app shell
   modules/<domain>/     business logic: service.ts (rules), queries.ts (reads), actions.ts (server actions)
-  db/schema/            Drizzle tables — the data model
+  db/schema/            Drizzle tables (the data model)
   lib/                  env, auth, rbac, money, errors
 tests/integration/      Vitest + Postgres
 e2e/                    Playwright
 drizzle/                generated SQL migrations (reviewed in PRs)
 .github/workflows/      CI and CD
-docs/                   learning guides, ADRs, roadmap
 ```
