@@ -16,6 +16,16 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: "Administrator",
+  ops_manager: "Operations manager",
+  warehouse: "Warehouse",
+  sales: "Sales",
+  purchasing: "Purchasing",
+  finance: "Finance",
+  viewer: "Viewer",
+};
+
 export const PERMISSIONS = [
   "dashboard:view",
   "master:view",

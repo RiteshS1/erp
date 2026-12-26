@@ -1,48 +1,78 @@
 @import "tailwindcss";
 
 /*
- * DESIGN TOKENS — the single source of truth for colour, radius and type.
- * Components use semantic names (bg-surface, text-muted, border-line) instead of
- * raw colours, so a re-brand or dark mode is a change HERE, not in 300 files.
+ * DESIGN TOKENS: the single source of truth for colour and type.
+ *
+ * Components use semantic names (bg-surface, text-muted, border-line), never raw
+ * hex. That is why the 2026 rebrand changed this file and a dozen components
+ * instead of every screen. Rationale and rules: docs/design.md
+ *
+ * One rule to remember: `mark` (floor-tape yellow) means "you are here". It is
+ * used for the current page, the current stage and the current day. It is never
+ * decoration, and never a warning (that is `warn`).
  */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #f6f7f9;
+  --color-canvas: #f5f5f5;
   --color-surface: #ffffff;
-  --color-sunken: #f1f3f6;
-  --color-line: #e3e6eb;
-  --color-line-strong: #cdd2da;
-  --color-ink: #121722;
-  --color-muted: #5b6474;
-  --color-faint: #8a93a3;
+  --color-sunken: #efeff0;
+  --color-line: #e1e1e3;
+  --color-line-strong: #c6c7ca;
+  --color-ink: #18191b;
+  --color-muted: #55575c;
+  --color-faint: #696b71;
 
-  --color-brand: #1f5eff;
-  --color-brand-ink: #1546c4;
-  --color-brand-soft: #e9efff;
+  --color-action: #18191b;
+  --color-action-hover: #3a3c40;
+  --color-mark: #ffc717;
+  --color-mark-soft: #fff4cf;
 
-  --color-ok: #16794c;
-  --color-ok-soft: #e4f5ec;
-  --color-warn: #a15c00;
-  --color-warn-soft: #fff3df;
-  --color-bad: #c62a2a;
-  --color-bad-soft: #fde8e8;
-  --color-info: #4b5bd6;
-  --color-info-soft: #eceefd;
+  --color-ok: #146c43;
+  --color-ok-soft: #e3f3ea;
+  --color-warn: #8f4700;
+  --color-warn-soft: #fdeedd;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fbe6e4;
+  --color-info: #2b5a9e;
+  --color-info-soft: #e6eef8;
 
-  --color-sidebar: #0f1522;
-  --color-sidebar-ink: #c4cad6;
-  --color-sidebar-active: #1c2436;
+  --ease-out-quick: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* SKUs, batch numbers, GSTINs: narrower with fixed-width digits, so codes scan in columns. */
+@utility code {
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+html {
+  color-scheme: light;
 }
 
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
-  font-feature-settings: "tnum" 1; /* tabular numbers: columns of figures line up */
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+/* In the base layer, so a component can still opt out with outline-none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(24 25 27 / 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

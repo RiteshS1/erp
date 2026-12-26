@@ -1,23 +1,26 @@
 import { can } from "@/lib/rbac";
 import { getCurrentUser } from "@/server/session";
+import { MobileNav } from "./mobile-nav";
 import { NAV } from "./nav-config";
+import { QuickFind } from "./quick-find";
 import { SidebarNav } from "./sidebar-nav";
 
-export async function AppSidebarNav() {
+/** Only the screens this role may open. getCurrentUser is cached per request, so calling it thrice is one query. */
+async function allowedNav() {
   const user = await getCurrentUser();
-  const groups = NAV.map((g) => ({
-    ...g,
-    items: g.items.filter((i) => can(user?.role, i.permission)),
-  })).filter((g) => g.items.length > 0);
-  return <SidebarNav groups={groups} />;
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(user?.role, i.permission)) })).filter(
+    (g) => g.items.length > 0,
+  );
 }
 
-export function SidebarNavSkeleton() {
-  return (
-    <div className="flex flex-col gap-2 px-5 py-4">
-      {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="bg-sidebar-active h-5 animate-pulse rounded" />
-      ))}
-    </div>
-  );
+export async function AppSidebarNav() {
+  return <SidebarNav groups={await allowedNav()} />;
+}
+
+export async function AppMobileNav() {
+  return <MobileNav groups={await allowedNav()} />;
+}
+
+export async function AppQuickFind() {
+  return <QuickFind groups={await allowedNav()} />;
 }
