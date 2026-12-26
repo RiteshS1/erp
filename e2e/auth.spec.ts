@@ -1,4 +1,4 @@
-import { expect, loginAs, test } from "./fixtures";
+import { expect, loginAs, signOut, test } from "./fixtures";
 
 test.describe("authentication & access control", () => {
   test("health endpoint reports the database is up", async ({ request }) => {
@@ -38,7 +38,7 @@ test.describe("authentication & access control", () => {
 
   test("sign out ends the session", async ({ page }) => {
     await loginAs(page, "viewer@aurora.test");
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login/);

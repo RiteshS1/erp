@@ -10,18 +10,19 @@ import {
   rejectPurchaseOrder,
   submitPurchaseOrder,
 } from "@/modules/purchasing/service";
-import { getProduct, getUserId, getWarehouse, stockOf } from "./helpers";
+import { getProduct, getActor, getWarehouse, stockOf } from "./helpers";
+import type { UserActor } from "@/modules/core/actor";
 
-let buyer: string;
-let finance: string;
-let warehouseUser: string;
+let buyer: UserActor;
+let finance: UserActor;
+let warehouseUser: UserActor;
 let krunch: typeof suppliers.$inferSelect; /* Maharashtra supplier */
 let fizz: typeof suppliers.$inferSelect; /* UP supplier */
 
 beforeAll(async () => {
-  buyer = await getUserId("purchasing@aurora.test");
-  finance = await getUserId("finance@aurora.test");
-  warehouseUser = await getUserId("warehouse@aurora.test");
+  buyer = await getActor("purchasing@aurora.test");
+  finance = await getActor("finance@aurora.test");
+  warehouseUser = await getActor("warehouse@aurora.test");
   [krunch] = await db.select().from(suppliers).where(eq(suppliers.code, "SUP-KRN"));
   [fizz] = await db.select().from(suppliers).where(eq(suppliers.code, "SUP-FZB"));
 });
@@ -39,7 +40,7 @@ describe("procure-to-pay", () => {
         supplierId: krunch.id,
         warehouseId: wh.id,
         lines: [{ productId: p.id, qty: 480 }],
-        actorId: buyer,
+        actor: buyer,
       }),
     );
     expect(po.number).toMatch(/^PO-\d{4}-\d{6}$/);
@@ -55,7 +56,7 @@ describe("procure-to-pay", () => {
         supplierId: fizz.id,
         warehouseId: wh.id,
         lines: [{ productId: p.id, qty: 4800 }],
-        actorId: buyer,
+        actor: buyer,
       }),
     );
     expect(po.grandTotal).toBeGreaterThanOrEqual(1_00_000_00);
@@ -65,12 +66,12 @@ describe("procure-to-pay", () => {
       /raised yourself/,
     );
     await expect(
-      db.transaction((tx) => receiveGoods(tx, { poId: po.id, lines: [], actorId: warehouseUser })),
+      db.transaction((tx) => receiveGoods(tx, { poId: po.id, lines: [], actor: warehouseUser })),
     ).rejects.toThrow(/Cannot receive/);
 
     await db.transaction((tx) => approvePurchaseOrder(tx, po.id, finance));
     const [after] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, po.id));
-    expect(after).toMatchObject({ status: "approved", approvedBy: finance });
+    expect(after).toMatchObject({ status: "approved", approvedBy: finance.id });
   });
 
   it("rejecting sends the PO back to draft", async () => {
@@ -81,7 +82,7 @@ describe("procure-to-pay", () => {
         supplierId: fizz.id,
         warehouseId: wh.id,
         lines: [{ productId: p.id, qty: 5000 }],
-        actorId: buyer,
+        actor: buyer,
       }),
     );
     await db.transaction((tx) => submitPurchaseOrder(tx, po.id, buyer));
@@ -99,7 +100,7 @@ describe("procure-to-pay", () => {
         supplierId: krunch.id,
         warehouseId: wh.id,
         lines: [{ productId: p.id, qty: 300 }],
-        actorId: buyer,
+        actor: buyer,
       }),
     );
     /* inter-state: Maharashtra supplier -> Karnataka warehouse */
@@ -110,7 +111,7 @@ describe("procure-to-pay", () => {
       receiveGoods(tx, {
         poId: po.id,
         lines: [{ poLineId: line.id, qty: 120, batchNo: "KRN-2612-A", expiryDate: "2027-05-01" }],
-        actorId: warehouseUser,
+        actor: warehouseUser,
       }),
     );
     expect(first.status).toBe("partially_received");
@@ -121,7 +122,7 @@ describe("procure-to-pay", () => {
       receiveGoods(tx, {
         poId: po.id,
         lines: [{ poLineId: line.id, qty: 180, batchNo: "KRN-2612-B", expiryDate: "2027-05-20" }],
-        actorId: warehouseUser,
+        actor: warehouseUser,
       }),
     );
     expect(second.status).toBe("received");
@@ -139,7 +140,7 @@ describe("procure-to-pay", () => {
         supplierId: krunch.id,
         warehouseId: wh.id,
         lines: [{ productId: p.id, qty: 48 }],
-        actorId: buyer,
+        actor: buyer,
       }),
     );
     await db.transaction((tx) => submitPurchaseOrder(tx, po.id, buyer));
@@ -150,7 +151,7 @@ describe("procure-to-pay", () => {
         receiveGoods(tx, {
           poId: po.id,
           lines: [{ poLineId: line.id, qty: 49, batchNo: "X1", expiryDate: "2027-01-01" }],
-          actorId: warehouseUser,
+          actor: warehouseUser,
         }),
       ),
     ).rejects.toThrow(/more than ordered/);
@@ -159,7 +160,7 @@ describe("procure-to-pay", () => {
         receiveGoods(tx, {
           poId: po.id,
           lines: [{ poLineId: line.id, qty: 10, batchNo: "X1" }],
-          actorId: warehouseUser,
+          actor: warehouseUser,
         }),
       ),
     ).rejects.toThrow(/expiry date is required/);
@@ -174,7 +175,7 @@ describe("procure-to-pay", () => {
         supplierId: krunch.id,
         warehouseId: wh.id,
         lines: [{ productId: p.id, qty: 40 }],
-        actorId: buyer,
+        actor: buyer,
       }),
     );
     await db.transaction((tx) => submitPurchaseOrder(tx, po.id, buyer));
@@ -183,7 +184,7 @@ describe("procure-to-pay", () => {
       receiveGoods(tx, {
         poId: po.id,
         lines: [{ poLineId: line.id, qty: 20, batchNo: "SPK-1" }],
-        actorId: warehouseUser,
+        actor: warehouseUser,
       }),
     );
     await expect(db.transaction((tx) => cancelPurchaseOrder(tx, po.id, buyer))).rejects.toThrow(

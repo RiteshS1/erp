@@ -1,5 +1,5 @@
 import { NAV } from "../src/components/shell/nav-config";
-import { expect, loginAs, test } from "./fixtures";
+import { expect, loginAs, signOut, test } from "./fixtures";
 
 test("procure-to-pay: buyer raises, finance approves, warehouse receives", async ({ page }) => {
   await loginAs(page, "purchasing@aurora.test");
@@ -18,14 +18,14 @@ test("procure-to-pay: buyer raises, finance approves, warehouse receives", async
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
   const poUrl = page.url();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await loginAs(page, "finance@aurora.test");
   await page.goto(poUrl);
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(heading).toContainText("approved");
   await expect(page.getByText("Receive goods (GRN)")).toHaveCount(0); /* finance doesn't receive goods */
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await loginAs(page, "warehouse@aurora.test");
   await page.goto(poUrl);
   const qtyInputs = page.getByLabel(/^Receive /);

@@ -19,17 +19,18 @@ import {
   packSalesOrder,
   shipSalesOrder,
 } from "@/modules/sales/service";
-import { getProduct, getUserId, getWarehouse, stockOf } from "./helpers";
+import { getProduct, getActor, getWarehouse, stockOf } from "./helpers";
+import type { UserActor } from "@/modules/core/actor";
 
 const today = new Date().toISOString().slice(0, 10);
-let actor: string;
+let actor: UserActor;
 let gt: typeof salesChannels.$inferSelect;
 let amz: typeof salesChannels.$inferSelect;
 let distributorMH: typeof customers.$inferSelect;
 let distributorDL: typeof customers.$inferSelect;
 
 beforeAll(async () => {
-  actor = await getUserId("sales@aurora.test");
+  actor = await getActor("sales@aurora.test");
   [gt] = await db.select().from(salesChannels).where(eq(salesChannels.code, "GT"));
   [amz] = await db.select().from(salesChannels).where(eq(salesChannels.code, "AMZ"));
   [distributorMH] = await db.select().from(customers).where(eq(customers.code, "DST-MUM-01"));
@@ -47,7 +48,7 @@ describe("sales order lifecycle", () => {
         channelId: gt.id,
         customerId: distributorMH.id,
         lines: [{ productId: p.id, qty: 480 }],
-        actorId: actor,
+        actor,
       }),
     );
     expect(order.number).toMatch(/^SO-\d{4}-\d{6}$/);
@@ -80,7 +81,7 @@ describe("sales order lifecycle", () => {
         channelId: gt.id,
         customerId: distributorMH.id,
         lines: [{ productId: p.id, qty: 100 }],
-        actorId: actor,
+        actor,
       }),
     );
     expect(intra.subtotal).toBe(360000);
@@ -92,7 +93,7 @@ describe("sales order lifecycle", () => {
         channelId: gt.id,
         customerId: distributorDL.id,
         lines: [{ productId: p.id, qty: 100 }],
-        actorId: actor,
+        actor,
       }),
     );
     expect(inter.placeOfSupply).toBe("07");
@@ -107,7 +108,7 @@ describe("sales order lifecycle", () => {
           channelId: gt.id,
           customerId: distributorMH.id,
           lines: [{ productId: p.id, qty: 1, unitPrice: p.mrp + 1 }],
-          actorId: actor,
+          actor,
         }),
       ),
     ).rejects.toThrow(/MRP/);
@@ -127,7 +128,7 @@ describe("sales order lifecycle", () => {
           { productId: ok.id, qty: 10 },
           { productId: scarce.id, qty: 9_999_999 },
         ],
-        actorId: actor,
+        actor,
       }),
     );
     await expect(db.transaction((tx) => confirmSalesOrder(tx, order.id, actor, today))).rejects.toThrow(
@@ -147,7 +148,7 @@ describe("sales order lifecycle", () => {
         channelId: gt.id,
         customerId: distributorMH.id,
         lines: [{ productId: p.id, qty: 50 }],
-        actorId: actor,
+        actor,
       }),
     );
     await db.transaction((tx) => confirmSalesOrder(tx, order.id, actor, today));
@@ -175,7 +176,7 @@ describe("marketplace order ingestion", () => {
 
   it("creates and auto-confirms the order once, even when the webhook is retried concurrently", async () => {
     const results = await Promise.all(
-      Array.from({ length: 4 }, () => ingestChannelOrder(amz.id, payload("402-1234567-0000001"), today)),
+      Array.from({ length: 4 }, () => ingestChannelOrder(amz, payload("402-1234567-0000001"), today)),
     );
     expect(results.filter((r) => r.created)).toHaveLength(1);
     expect(new Set(results.map((r) => r.order.id)).size).toBe(1);
@@ -192,7 +193,7 @@ describe("marketplace order ingestion", () => {
 
   it("rejects unknown SKUs without creating anything", async () => {
     const bad = { ...payload("402-1234567-0000002"), lines: [{ sku: "NOPE-1", qty: 1 }] };
-    await expect(ingestChannelOrder(amz.id, bad, today)).rejects.toThrow(/Unknown SKU/);
+    await expect(ingestChannelOrder(amz, bad, today)).rejects.toThrow(/Unknown SKU/);
     const rows = await db
       .select()
       .from(salesOrders)
