@@ -18,11 +18,10 @@ import { calculateDocument } from "@/modules/tax/gst";
 import { canPo, statusAfterReceipt, statusAfterSubmit, type PoAction, type PoStatus } from "./state";
 
 /**
- * PURCHASING RULES, from request to goods on the shelf.
+ * Purchasing service: from purchase order to goods in stock.
  *
- * Two controls an auditor would look for:
- *  - Large orders need approval, and never from the person who raised them.
- *  - Stock rises when goods are RECEIVED, by the quantity counted, not when they are ordered.
+ *  - Orders at or above the approval limit require approval by someone other than their creator.
+ *  - Stock increases when goods are received, by the quantity counted.
  */
 export type CreatePoInput = {
   supplierId: string;
@@ -51,7 +50,6 @@ export async function createPurchaseOrder(tx: Tx, input: CreatePoInput) {
     return { ...l, unitCost: l.unitCost ?? p.costPrice, gstRateBps: p.gstRateBps };
   });
 
-  // Input tax: supplier's state vs the receiving warehouse's state.
   const doc = calculateDocument(
     priced.map((l) => ({ qty: l.qty, unitPriceMinor: l.unitCost, gstRateBps: l.gstRateBps })),
     { intraState: supplier.stateCode === warehouse.stateCode },
@@ -123,9 +121,8 @@ export async function submitPurchaseOrder(tx: Tx, poId: string, actorId: string)
 }
 
 /**
- * SEPARATION OF DUTIES: the person who raised a PO may not approve it, even if
- * their role has the approve permission. This is a classic internal control
- * auditors test for, and it's enforced here, not just hidden in the UI.
+ * Approve a purchase order. Separation of duties is enforced here: the creator can never
+ * approve their own order, whatever their role permits.
  */
 export async function approvePurchaseOrder(tx: Tx, poId: string, approverId: string) {
   const po = await lockPo(tx, poId);
@@ -172,7 +169,10 @@ export type ReceiptLineInput = {
   expiryDate?: string | null;
 };
 
-/** Goods Receipt Note: what physically arrived, per batch. Partial deliveries are normal. */
+/**
+ * Post a goods receipt: record what arrived per batch and add it to stock. Partial
+ * deliveries are supported; over-receipt is rejected by a CHECK constraint.
+ */
 export async function receiveGoods(
   tx: Tx,
   input: { poId: string; lines: ReceiptLineInput[]; notes?: string; actorId: string },

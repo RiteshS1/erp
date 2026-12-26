@@ -3,7 +3,6 @@ import { expect, loginAs, test } from "./fixtures";
 
 test.describe("order-to-ship across two roles", () => {
   test("sales creates and confirms an order, warehouse packs and ships it", async ({ page }) => {
-    // --- Sales executive ---
     await loginAs(page, "sales@aurora.test");
     await page.goto("/sales/orders/new");
     await page.getByLabel("Channel", { exact: true }).selectOption({ label: "General Trade (Distributors)" });
@@ -18,19 +17,18 @@ test.describe("order-to-ship across two roles", () => {
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toContainText(/SO-\d{4}-\d{6}/);
     await expect(heading).toContainText("draft");
-    // ₹16.00 x 96 = ₹1,536.00 + 12% GST (CGST+SGST: Maharashtra -> Maharashtra)
+    /* ₹16.00 x 96 = ₹1,536.00 + 12% GST (CGST+SGST: Maharashtra -> Maharashtra) */
     await expect(page.getByText("CGST + SGST")).toBeVisible();
     await expect(page.getByText("₹1,720.32").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Confirm & reserve stock" }).click();
     await expect(heading).toContainText("confirmed");
-    // Batch allocations are shown (exact FEFO order is asserted in unit + integration tests).
+    /* Batch allocations are shown (exact FEFO order is asserted in unit + integration tests). */
     await expect(page.getByText(/B\d+[AB], \d+ units, expires \d+ \w+ \d{4}/).first()).toBeVisible();
-    // Sales may not ship — that's the warehouse's job.
+    /* Sales may not ship — that's the warehouse's job. */
     await expect(page.getByRole("button", { name: "Mark packed" })).toHaveCount(0);
     const orderUrl = page.url();
 
-    // --- Warehouse ---
     await page.getByRole("button", { name: "Sign out" }).click();
     await loginAs(page, "warehouse@aurora.test");
     await page.goto(orderUrl);

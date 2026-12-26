@@ -100,7 +100,7 @@ const JOBS: {
   },
 ];
 
-/** The first thing on screen: what is stuck, and whose move it is. Your own work comes first. */
+/** Documents waiting for action, with the current user's own work first. */
 export function WorkQueue({ queue, role }: { queue: Queue; role: Role }) {
   const jobs = JOBS.filter((j) => queue[j.key] > 0 && can(role, j.see)).sort(
     (a, b) => Number(can(role, b.act)) - Number(can(role, a.act)),

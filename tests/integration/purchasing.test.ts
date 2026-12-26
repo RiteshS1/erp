@@ -15,8 +15,8 @@ import { getProduct, getUserId, getWarehouse, stockOf } from "./helpers";
 let buyer: string;
 let finance: string;
 let warehouseUser: string;
-let krunch: typeof suppliers.$inferSelect; // Maharashtra supplier
-let fizz: typeof suppliers.$inferSelect; // UP supplier
+let krunch: typeof suppliers.$inferSelect; /* Maharashtra supplier */
+let fizz: typeof suppliers.$inferSelect; /* UP supplier */
 
 beforeAll(async () => {
   buyer = await getUserId("purchasing@aurora.test");
@@ -43,7 +43,7 @@ describe("procure-to-pay", () => {
       }),
     );
     expect(po.number).toMatch(/^PO-\d{4}-\d{6}$/);
-    expect(po.grandTotal).toBe(480 * 1100 * 1.12); // cost ₹11 + 12% GST
+    expect(po.grandTotal).toBe(480 * 1100 * 1.12); /* cost ₹11 + 12% GST */
     expect(await db.transaction((tx) => submitPurchaseOrder(tx, po.id, buyer))).toBe("approved");
   });
 
@@ -102,7 +102,7 @@ describe("procure-to-pay", () => {
         actorId: buyer,
       }),
     );
-    // inter-state: Maharashtra supplier -> Karnataka warehouse
+    /* inter-state: Maharashtra supplier -> Karnataka warehouse */
     await db.transaction((tx) => submitPurchaseOrder(tx, po.id, buyer));
     const [line] = await linesOf(po.id);
 
@@ -167,7 +167,7 @@ describe("procure-to-pay", () => {
   });
 
   it("can't cancel after goods arrive", async () => {
-    const p = await getProduct("HC-DTRG-1K"); // non-perishable: no expiry needed
+    const p = await getProduct("HC-DTRG-1K"); /* non-perishable: no expiry needed */
     const wh = await getWarehouse("BHW-DC");
     const po = await db.transaction((tx) =>
       createPurchaseOrder(tx, {

@@ -1,12 +1,6 @@
 import { z } from "zod";
 
-/**
- * Validate environment variables once, at startup.
- *
- * WHY: a missing DATABASE_URL should crash loudly at boot with a clear message,
- * not surface later as "cannot read property of undefined" inside a request
- * handler at 2am. This is called "fail fast".
- */
+/** Environment variables, validated at startup so that a misconfigured deployment fails immediately. */
 const schema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 chars"),

@@ -4,10 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "./button";
 import { Field, Input } from "./form";
 
-/**
- * Asks "why?" before a consequential step. Native <dialog> traps focus, closes on
- * Escape and sits above everything, which window.prompt() did without any styling.
- */
+/** Dialog that asks for a reason before a consequential action. */
 export function ReasonDialog({
   title,
   body,

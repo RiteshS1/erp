@@ -16,7 +16,7 @@ import { id, timestamps } from "./_helpers";
 import { user } from "./auth";
 import { products, warehouses } from "./master";
 
-/** A batch (lot) of a product with its own expiry. */
+/** A batch (lot) of a product with its own manufacturing and expiry dates. */
 export const batches = pgTable(
   "batches",
   {
@@ -33,12 +33,12 @@ export const batches = pgTable(
 );
 
 /**
- * CURRENT stock per (product, warehouse, batch).
+ * Current stock per product, warehouse and batch.
  *
- * This is a cached balance of the movement ledger below, updated in the same
- * transaction as each movement. The CHECK constraints are the last line of
- * defence: even if application code has a bug, Postgres refuses to let stock
- * go negative or reserve more than physically exists.
+ * A materialised balance of the movement ledger, updated in the same transaction as each
+ * movement. CHECK constraints guarantee that stock never goes negative and that no more is
+ * reserved than exists, regardless of application logic. The unique constraint uses NULLS
+ * NOT DISTINCT so that products without batches still resolve to a single row.
  */
 export const stockLevels = pgTable(
   "stock_levels",
@@ -56,7 +56,6 @@ export const stockLevels = pgTable(
     ...timestamps,
   },
   (t) => [
-    // NULLS NOT DISTINCT: non-batch products (batchId null) still get one row.
     unique("stock_levels_product_wh_batch").on(t.productId, t.warehouseId, t.batchId).nullsNotDistinct(),
     check("stock_on_hand_non_negative", sql`${t.onHand} >= 0`),
     check("stock_reserved_valid", sql`${t.reserved} >= 0 and ${t.reserved} <= ${t.onHand}`),
@@ -65,18 +64,23 @@ export const stockLevels = pgTable(
 );
 
 export const movementTypeEnum = pgEnum("movement_type", [
-  "receipt", // goods received from supplier (GRN)
-  "issue", // goods shipped to customer
+  "receipt",
+  "issue",
   "transfer_out",
   "transfer_in",
-  "adjustment", // cycle count / damage / expiry write-off
-  "return", // customer return
+  "adjustment",
+  "return",
 ]);
 
 /**
- * The stock LEDGER — append-only, never updated or deleted.
- * Like a bank statement: the balance is derived from it, and any balance can be
- * explained by replaying the movements. Corrections are new rows, not edits.
+ * Append-only stock ledger. Rows are never updated or deleted; corrections are recorded as
+ * new movements, so any balance can be reconstructed and explained.
+ *
+ *   receipt      goods received from a supplier
+ *   issue        goods shipped to a customer
+ *   transfer_*   movement between warehouses
+ *   adjustment   cycle count, damage or expiry write-off
+ *   return       goods returned by a customer
  */
 export const stockMovements = pgTable(
   "stock_movements",
@@ -90,7 +94,7 @@ export const stockMovements = pgTable(
       .references(() => warehouses.id),
     batchId: uuid().references(() => batches.id),
     type: movementTypeEnum().notNull(),
-    /** Signed: +in, -out. */
+    /** Signed quantity: positive for inbound, negative for outbound. */
     qty: integer().notNull(),
     /** Source document, e.g. ("sales_order", "<uuid>"). */
     refType: text(),
@@ -108,7 +112,7 @@ export const stockMovements = pgTable(
 
 export const transferStatusEnum = pgEnum("transfer_status", ["draft", "in_transit", "received", "cancelled"]);
 
-/** Moving stock between warehouses, e.g. central DC -> regional depot. */
+/** Stock transfers between warehouses. */
 export const stockTransfers = pgTable(
   "stock_transfers",
   {

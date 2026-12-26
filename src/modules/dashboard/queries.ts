@@ -2,11 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 
-/**
- * Dashboard read models. These are REPORTING queries: aggregate SQL that runs in
- * the database instead of loading thousands of rows into JS. At 50k SKUs x 20
- * warehouses, "fetch everything and .reduce()" falls over; GROUP BY doesn't.
- */
+/** Dashboard read models. All figures are aggregated in SQL. */
 export async function getDashboardKpis() {
   const [row] = await db.execute<
     Record<"stock_value" | "units" | "orders" | "revenue" | "previous", string>
@@ -28,7 +24,7 @@ export async function getDashboardKpis() {
   };
 }
 
-/** How many documents sit at each hand-over point, i.e. are waiting for a person. */
+/** Number of documents waiting at each hand-over point. */
 export async function getWorkQueue() {
   const [row] = await db.execute<
     Record<
@@ -75,10 +71,7 @@ export async function getWorkQueue() {
   };
 }
 
-/**
- * Revenue per day. generate_series produces every date first, so a day without
- * orders shows as zero instead of silently disappearing from the chart.
- */
+/** Revenue per day. generate_series supplies every date, so days without orders are reported as zero. */
 export async function getDailySales(days = 30) {
   const rows = await db.execute<{ day: string; revenue: string; orders: string }>(sql`
     select to_char(d, 'YYYY-MM-DD') as day, coalesce(sum(o.grand_total), 0) as revenue, count(o.id) as orders

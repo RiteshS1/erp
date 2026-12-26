@@ -7,13 +7,12 @@ import { nextDocumentNumber } from "@/modules/core/numbering";
 import { allocateFefo, type Allocation } from "./fefo";
 
 /**
- * STOCK RULES. No other module writes to the stock tables.
+ * Inventory service. The only module that writes to the stock tables.
  *
- * Two numbers matter: `on_hand` is what is in the building, `reserved` is what is promised.
- * What can be sold is the difference. Two problems are solved here:
- *  - History: each change adds a line to the ledger (moveStock).
- *  - Races: rows are locked before they are read, so a carton is never promised twice (reserveFefo).
- * Interview guide: docs/interview/02-postgres-and-sql.md
+ * `on_hand` is the physical quantity, `reserved` the quantity promised to orders; the
+ * difference is available to sell. Every physical change is posted to the ledger through
+ * moveStock, and rows are locked before being read for allocation, so concurrent requests
+ * cannot reserve the same units.
  */
 type MovementType = (typeof stockMovements.$inferInsert)["type"];
 
@@ -21,7 +20,7 @@ export type MoveStockInput = {
   productId: string;
   warehouseId: string;
   batchId: string | null;
-  qty: number; // signed
+  qty: number;
   type: MovementType;
   refType?: string;
   refId?: string;
@@ -30,20 +29,18 @@ export type MoveStockInput = {
 };
 
 /**
- * THE one function that changes physical stock. Every receipt, shipment,
- * transfer and adjustment goes through here, so the ledger row and the balance
- * update always happen together, in the caller's transaction.
+ * Post a physical stock movement. Writes the ledger entry and the balance together, in the
+ * caller's transaction. `qty` is signed.
  *
- * A single atomic UPSERT (`on_hand = on_hand + qty`) avoids the classic
- * read-modify-write race: two requests reading "10" and both writing "9".
- * If the result would go negative, the CHECK constraint aborts the statement.
+ * Inbound movements upsert, because the balance row may not exist yet. Outbound movements
+ * use a plain UPDATE: PostgreSQL evaluates CHECK constraints on the proposed insert row
+ * before resolving ON CONFLICT, so an upsert with a negative quantity would always fail.
  */
 export async function moveStock(tx: Tx, input: MoveStockInput) {
   if (!Number.isInteger(input.qty) || input.qty === 0)
     throw new DomainError("INVALID_QTY", "Quantity must be a non-zero integer");
   try {
     if (input.qty > 0) {
-      // Stock IN: the row may not exist yet (first receipt of this batch here) -> upsert.
       await tx
         .insert(stockLevels)
         .values({
@@ -57,9 +54,6 @@ export async function moveStock(tx: Tx, input: MoveStockInput) {
           set: { onHand: sql`${stockLevels.onHand} + ${input.qty}`, updatedAt: new Date() },
         });
     } else {
-      // Stock OUT: must be a plain UPDATE. With INSERT ... ON CONFLICT, Postgres checks
-      // CHECK constraints against the proposed new row (on_hand = -qty) BEFORE it detects
-      // the conflict, so every outbound movement would fail.
       const updated = await tx
         .update(stockLevels)
         .set({ onHand: sql`${stockLevels.onHand} + ${input.qty}`, updatedAt: new Date() })
@@ -105,9 +99,9 @@ export async function getOrCreateBatch(
 }
 
 /**
- * Lock and read sellable stock rows for a product in a warehouse.
- * `FOR UPDATE` makes concurrent allocators of the SAME product queue up, and
- * ordering by id gives every transaction the same lock order (no deadlocks).
+ * Lock and return the stock rows of a product in a warehouse. FOR UPDATE serialises
+ * concurrent allocations of the same product; ordering by id gives every transaction the
+ * same lock order and prevents deadlocks.
  */
 export async function lockAvailableBatches(tx: Tx, productId: string, warehouseId: string) {
   const rows = await tx
@@ -132,7 +126,7 @@ export async function lockAvailableBatches(tx: Tx, productId: string, warehouseI
   return rows.map((r) => ({ ...r, available: r.onHand - r.reserved }));
 }
 
-/** Reserve stock (FEFO). Reservation does NOT move stock — it earmarks it. */
+/** Reserve stock by FEFO. Reservation earmarks units; it does not move them. */
 export async function reserveFefo(
   tx: Tx,
   input: {
@@ -170,7 +164,7 @@ export async function releaseReservation(tx: Tx, stockLevelId: string, qty: numb
     .where(eq(stockLevels.id, stockLevelId));
 }
 
-/** Find the stock_levels row id for (product, warehouse, batch). */
+/** Resolve the balance row for a product, warehouse and batch. */
 export async function findStockLevelId(
   tx: DbOrTx,
   productId: string,
@@ -189,10 +183,6 @@ export async function findStockLevelId(
     );
   return row?.id ?? null;
 }
-
-// ---------------------------------------------------------------------------
-// Adjustments (cycle counts, damages, expiry write-offs)
-// ---------------------------------------------------------------------------
 
 export async function adjustStock(
   tx: Tx,
@@ -216,10 +206,6 @@ export async function adjustStock(
     data: { warehouseId: input.warehouseId, batchId: input.batchId, qty: input.qty, reason: input.reason },
   });
 }
-
-// ---------------------------------------------------------------------------
-// Inter-warehouse transfers:  draft -> in_transit -> received
-// ---------------------------------------------------------------------------
 
 export async function createTransfer(
   tx: Tx,
@@ -256,7 +242,10 @@ export async function createTransfer(
   return transfer;
 }
 
-/** Dispatch: pick batches FEFO at the source and take them out of its stock. */
+/**
+ * Dispatch a transfer: allocate batches by FEFO, replace the planned lines with
+ * batch-specific ones, and remove the units from the source warehouse.
+ */
 export async function dispatchTransfer(tx: Tx, transferId: string, actorId: string, today: string) {
   const transfer = await lockTransfer(tx, transferId);
   if (transfer.status !== "draft") throw new InvalidTransitionError("transfer", transfer.status, "dispatch");
@@ -273,7 +262,6 @@ export async function dispatchTransfer(tx: Tx, transferId: string, actorId: stri
     if (!result.ok)
       throw new InsufficientStockError(`Not enough stock to transfer: short by ${result.shortBy}`);
     for (const a of result.allocations) {
-      // Replace the planned line with batch-specific lines, so we know exactly what's on the truck.
       await tx
         .insert(stockTransferLines)
         .values({ transferId, productId: line.productId, batchId: a.batchId, qty: a.qty });

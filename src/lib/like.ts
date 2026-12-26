@@ -1,4 +1,4 @@
-/** Turn user text into a "contains" pattern, escaping LIKE wildcards so "50%" means 50%, not "50 then anything". */
+/** Build a "contains" pattern from user input, escaping LIKE wildcards. */
 export function containsPattern(q: string) {
   return `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
 }

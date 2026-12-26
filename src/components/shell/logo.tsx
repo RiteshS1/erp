@@ -1,6 +1,6 @@
 import { PRODUCT } from "@/lib/brand";
 
-/** A godown: gabled shed with a rolling shutter. Flat, one colour. */
+/** Product mark: a warehouse with a rolling shutter. */
 export function Logo() {
   return (
     <span className="flex items-center gap-2.5">

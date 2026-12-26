@@ -17,7 +17,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   try {
     await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
   } catch (err) {
-    // Same message for "no such user" and "wrong password": never tell an attacker which one it was.
+    /* Identical response for unknown users and wrong passwords, to prevent account enumeration. */
     if (err instanceof APIError) return { error: "Invalid email or password.", email: parsed.data.email };
     throw err;
   }

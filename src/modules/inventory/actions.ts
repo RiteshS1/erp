@@ -9,8 +9,8 @@ import { requireActionPermission } from "@/server/session";
 import { adjustStock, cancelTransfer, createTransfer, dispatchTransfer, receiveTransfer } from "./service";
 
 /**
- * SERVER ACTIONS: functions the browser can call. Each one is a public endpoint, so each one
- * checks the permission, validates the input, opens a transaction, and only then calls the service.
+ * Inventory server actions. Each action authorises the caller, validates its input and
+ * delegates to the service inside a transaction.
  */
 const adjustSchema = z.object({
   productId: z.uuid(),
@@ -75,7 +75,7 @@ export async function transferAction(
   return res;
 }
 
-/** Batch picker data for the adjustment form (called from the client). */
+/** Batches available for the stock adjustment form. */
 export async function batchesForAction(productId: string, warehouseId: string) {
   await requireActionPermission("inventory:view");
   const { getBatchesForStock } = await import("./queries");

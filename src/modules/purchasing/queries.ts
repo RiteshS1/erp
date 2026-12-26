@@ -136,7 +136,9 @@ export async function getPoFormOptions() {
   return { suppliers: supplierRows, warehouses: warehouseRows, products: productRows };
 }
 
-/** Replenishment suggestions for one warehouse: low stock -> top up to 2x reorder point in whole cases. */
+/**
+ * Replenishment suggestions for a warehouse: products below their reorder point, topped up in whole cases.
+ */
 export async function getReorderSuggestions(warehouseId: string) {
   const rows = await db.execute<{
     product_id: string;

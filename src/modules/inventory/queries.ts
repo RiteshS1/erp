@@ -3,12 +3,12 @@ import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { batches, products, stockMovements, stockTransferLines, user, warehouses } from "@/db/schema";
 
-/** READS for the inventory screens. Totals are added up by Postgres, not in JavaScript. */
+/** Read models for the inventory screens. Aggregation happens in SQL. */
 export async function listWarehouses() {
   return db.select().from(warehouses).orderBy(asc(warehouses.code));
 }
 
-/** Stock on hand per product x warehouse, aggregated over batches, in SQL. */
+/** Stock on hand per product and warehouse, aggregated over batches. */
 export async function getStockOnHand(filters: { warehouseId?: string; q?: string; lowOnly?: boolean }) {
   const where: SQL[] = [];
   if (filters.warehouseId) where.push(sql`w.id = ${filters.warehouseId}`);

@@ -37,6 +37,6 @@ export function ButtonLink({
   return <Link className={buttonClass(variant, size, className)} {...props} />;
 }
 
-/** Links inside tables and text: ink with an underline, so colour stays free for status. */
+/** Inline link style for tables and text. */
 export const linkClass =
   "font-medium underline decoration-line-strong decoration-1 underline-offset-4 hover:decoration-ink";

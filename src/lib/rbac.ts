@@ -1,9 +1,8 @@
 /**
- * Role-Based Access Control.
+ * Role-based access control.
  *
- * Roles map to PERMISSIONS, and code only ever checks permissions — never roles.
- * `if (role === "admin" || role === "ops_manager" ...)` scattered across 200 files
- * is unmaintainable; when the business invents a new role you edit ONE table here.
+ * Roles map to permissions, and application code checks permissions only, never roles.
+ * Introducing or changing a role is an edit to this table.
  */
 export const ROLES = [
   "admin",
@@ -115,5 +114,5 @@ export function can(role: Role | null | undefined, permission: Permission): bool
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
 }
 
-/** POs at or above this value (₹1,00,000) need a second person to approve. */
+/** Purchase orders at or above this value require approval by a second person. */
 export const PO_APPROVAL_THRESHOLD_MINOR = 1_00_000_00;

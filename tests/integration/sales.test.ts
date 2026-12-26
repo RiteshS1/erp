@@ -52,12 +52,12 @@ describe("sales order lifecycle", () => {
     );
     expect(order.number).toMatch(/^SO-\d{4}-\d{6}$/);
     expect(order.status).toBe("draft");
-    expect((await stockOf(p.id, wh.id)).reserved).toBe(before.reserved); // drafts reserve nothing
+    expect((await stockOf(p.id, wh.id)).reserved).toBe(before.reserved); /* drafts reserve nothing */
 
     await db.transaction((tx) => confirmSalesOrder(tx, order.id, actor, today));
     const afterConfirm = await stockOf(p.id, wh.id);
     expect(afterConfirm.reserved).toBe(before.reserved + 480);
-    expect(afterConfirm.onHand).toBe(before.onHand); // reserved, not moved
+    expect(afterConfirm.onHand).toBe(before.onHand); /* reserved, not moved */
 
     await db.transaction((tx) => packSalesOrder(tx, order.id, actor));
     await db.transaction((tx) => shipSalesOrder(tx, order.id, actor));
@@ -74,7 +74,7 @@ describe("sales order lifecycle", () => {
   });
 
   it("snapshots price and charges CGST+SGST within the state, IGST across states", async () => {
-    const p = await getProduct("PC-SOAP-100"); // ₹36.00, 18%
+    const p = await getProduct("PC-SOAP-100"); /* ₹36.00, 18% */
     const intra = await db.transaction((tx) =>
       createSalesOrder(tx, {
         channelId: gt.id,
@@ -96,7 +96,7 @@ describe("sales order lifecycle", () => {
       }),
     );
     expect(inter.placeOfSupply).toBe("07");
-    expect(inter.taxTotal).toBe(64800); // same amount, different tax heads (IGST)
+    expect(inter.taxTotal).toBe(64800); /* same amount, different tax heads (IGST) */
   });
 
   it("refuses prices above MRP", async () => {
@@ -170,7 +170,7 @@ describe("marketplace order ingestion", () => {
   it("authenticates with the channel API key", async () => {
     expect(await authenticateChannel("AMZ", DEMO_CHANNEL_API_KEY)).not.toBeNull();
     expect(await authenticateChannel("AMZ", "wrong-key")).toBeNull();
-    expect(await authenticateChannel("GT", DEMO_CHANNEL_API_KEY)).toBeNull(); // GT has no API access
+    expect(await authenticateChannel("GT", DEMO_CHANNEL_API_KEY)).toBeNull(); /* GT has no API access */
   });
 
   it("creates and auto-confirms the order once, even when the webhook is retried concurrently", async () => {

@@ -31,7 +31,7 @@ export function PageHeader({
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  /** The list this page belongs to, so there is always a way back up. */
+  /** Parent list of this page. */
   back?: { href: string; label: string };
   guide?: GuideId;
 }) {
@@ -58,7 +58,7 @@ export function PageHeader({
   );
 }
 
-/** <details> gives us an accessible, no-JavaScript disclosure for free. */
+/** Collapsible help panel for a screen. */
 function Guide({ id }: { id: GuideId }) {
   return (
     <details className="group mt-3">

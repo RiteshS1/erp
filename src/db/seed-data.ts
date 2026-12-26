@@ -1,9 +1,4 @@
-/**
- * Demo data for "Aurora Consumer Goods" — a FICTIONAL mid-size Indian FMCG
- * company (~700 employees) that sells snacks, beverages, personal care and
- * home care through distributors, supermarkets, its own website, marketplaces
- * and a handful of company-owned stores.
- */
+/** Demo data for Aurora Consumer Goods, a fictional consumer goods company. Amounts are in paise. */
 export const DEMO_PASSWORD = "Aurora@2026!";
 
 export const USERS = [
@@ -24,7 +19,6 @@ export const WAREHOUSES = [
   { code: "PUN-ST1", name: "Pune Koregaon Park Store", type: "retail_store", city: "Pune", stateCode: "27" },
 ] as const;
 
-// prices in paise
 export const PRODUCTS = [
   {
     sku: "SNK-CHIP-50",
@@ -369,5 +363,5 @@ export const CHANNELS = [
   { code: "POS", name: "Company Stores (POS)", type: "pos", warehouse: "PUN-ST1" },
 ] as const;
 
-/** Demo API key for the marketplace webhook (README shows how to call it). */
+/** API key of the demo marketplace channel; see README for usage. */
 export const DEMO_CHANNEL_API_KEY = "demo-amz-key-0000000000000000";

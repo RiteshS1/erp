@@ -88,7 +88,7 @@ export function ReceiveForm({ poId, lines }: { poId: string; lines: Line[] }) {
           ? { ok: true, text: `${res.data.grn} posted. Stock is updated.` }
           : { ok: false, text: res.error },
       );
-      // Clear the inputs so the same delivery can't be posted twice by a double click.
+      /* Reset the form so the same delivery cannot be submitted twice. */
       if (res.ok) setRows(rows.map((r) => ({ ...r, qty: 0, batchNo: "", expiryDate: "" })));
     });
   }

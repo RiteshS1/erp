@@ -26,7 +26,7 @@ export function OrderForm({ options }: { options: Options }) {
   const [pending, start] = useTransition();
 
   const productById = useMemo(() => new Map(options.products.map((p) => [p.id, p])), [options.products]);
-  // A client-side ESTIMATE for the user. The server recalculates authoritatively — never trust totals from the browser.
+  /* Client-side estimate; the server calculates the final amounts. */
   const estimate = lines.reduce((sum, l) => {
     const p = productById.get(l.productId);
     return p ? sum + Math.round(p.sellingPrice * l.qty * (1 + p.gstRateBps / 10_000)) : sum;

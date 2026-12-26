@@ -7,11 +7,9 @@ import { ForbiddenError } from "@/lib/errors";
 import { can, type Permission, type Role } from "@/lib/rbac";
 
 /**
- * Data Access Layer for identity. Every page AND every server action calls one
- * of these. Server actions are public POST endpoints — hiding a button in the UI
- * is NOT security; the check here is.
- *
- * React `cache` dedupes the session lookup within a single request.
+ * Identity and authorisation for the current request. Every page and server action goes
+ * through one of these functions; server actions are public endpoints, so authorisation is
+ * enforced here rather than in the interface. The lookup is cached per request.
  */
 export const getCurrentUser = cache(async () => {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -26,7 +24,7 @@ export const getCurrentUser = cache(async () => {
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
-/** For pages: redirect to login / show forbidden. */
+/** Authorise a page. Redirects when signed out or not permitted. */
 export async function requirePagePermission(permission: Permission): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -34,7 +32,7 @@ export async function requirePagePermission(permission: Permission): Promise<Cur
   return user;
 }
 
-/** For server actions: throw, so the action returns a clean error result. */
+/** Authorise a server action. Throws, so the action returns a typed error. */
 export async function requireActionPermission(permission: Permission): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) throw new ForbiddenError("Your session has expired. Please sign in again.");

@@ -1,14 +1,10 @@
 import { applyBps } from "@/lib/money";
 
 /**
- * GST (India) calculation for one document line.
+ * GST calculation for a document line.
  *
- * - Intra-state supply (seller state == place of supply): tax splits into CGST + SGST.
- * - Inter-state supply: a single IGST.
- *
- * This is a PURE function: no database, no clock, no I/O. That makes it trivially
- * unit-testable, and is why business rules live in src/modules/* rather than
- * inside React components or route handlers.
+ * Supply within a state is split into CGST and SGST; supply across states is charged as
+ * IGST. Pure function, with no database access.
  */
 export type LineInput = {
   qty: number;
@@ -40,7 +36,7 @@ export function calculateLine(line: LineInput, opts: { intraState: boolean }): L
   let sgst = 0;
   let igst = 0;
   if (opts.intraState) {
-    // Split so that cgst + sgst === taxAmount exactly, even for odd paise.
+    /* Split so that cgst + sgst equals taxAmount exactly. */
     cgst = Math.floor(taxAmount / 2);
     sgst = taxAmount - cgst;
   } else {

@@ -6,7 +6,7 @@ import { Logo } from "./logo";
 import type { NavGroup } from "./nav-config";
 import { SidebarNav } from "./sidebar-nav";
 
-/** Below the md breakpoint the sidebar is hidden, so the same navigation opens as a drawer. */
+/** Navigation drawer for small screens. Closes on navigation or a backdrop click. */
 export function MobileNav({ groups }: { groups: NavGroup[] }) {
   const ref = useRef<HTMLDialogElement>(null);
   return (
@@ -21,7 +21,6 @@ export function MobileNav({ groups }: { groups: NavGroup[] }) {
       </button>
       <dialog
         ref={ref}
-        // Following a link, or tapping the backdrop, closes the drawer.
         onClick={(e) => {
           if (e.target === ref.current || (e.target as HTMLElement).closest("a")) ref.current?.close();
         }}

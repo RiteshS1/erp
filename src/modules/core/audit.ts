@@ -2,8 +2,8 @@ import type { DbOrTx } from "@/db";
 import { auditLogs } from "@/db/schema";
 
 /**
- * Record who did what. Called with the same `tx` as the change itself, so there is never
- * a change without its entry, or an entry for a change that was rolled back.
+ * Append an audit entry. Called with the transaction of the change itself, so an entry
+ * exists if and only if the change was committed.
  */
 export async function audit(
   tx: DbOrTx,

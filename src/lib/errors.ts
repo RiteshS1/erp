@@ -1,7 +1,6 @@
 /**
- * A DomainError is an EXPECTED business failure ("not enough stock", "PO already
- * approved"). It carries a stable code the UI can show or branch on.
- * Anything else thrown is a bug and should surface as a 500 + error report.
+ * An expected business failure, such as insufficient stock. Carries a stable code for the
+ * interface. Any other error is treated as a defect.
  */
 export class DomainError extends Error {
   constructor(
@@ -31,11 +30,11 @@ export class ForbiddenError extends DomainError {
   }
 }
 
-/** Postgres error codes we translate into domain errors. */
+/** PostgreSQL error codes that are translated into domain errors. */
 export const PG = { CHECK_VIOLATION: "23514", UNIQUE_VIOLATION: "23505", FK_VIOLATION: "23503" } as const;
 
 export function pgErrorCode(err: unknown): string | undefined {
-  // drizzle wraps driver errors; the original postgres.js error sits on .cause
+  /* Drizzle wraps driver errors; the original is available on `cause`. */
   const e = err as { code?: string; cause?: { code?: string } };
   return e?.code ?? e?.cause?.code;
 }
@@ -45,7 +44,7 @@ export function pgConstraint(err: unknown): string | undefined {
   return e?.constraint_name ?? e?.cause?.constraint_name;
 }
 
-/** Shape returned by every server action, so the UI never has to try/catch. */
+/** Result type returned by every server action. */
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 export async function toActionResult<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {

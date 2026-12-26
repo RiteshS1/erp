@@ -2,10 +2,8 @@ import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * OPTIMISTIC check only: "is there a session cookie at all?" — cheap, no DB.
- * It keeps logged-out users away from app pages. The REAL check (is the session
- * valid, does the role allow this?) happens in every page and server action via
- * src/server/session.ts. Never rely on proxy alone for authorization.
+ * Optimistic check for the presence of a session cookie, to redirect signed-out visitors
+ * early. Session validity and permissions are verified in src/server/session.ts.
  */
 export function proxy(request: NextRequest) {
   if (!getSessionCookie(request)) {

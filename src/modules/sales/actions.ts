@@ -17,8 +17,8 @@ import {
 import type { SalesOrderAction } from "./state";
 
 /**
- * Server actions are the "controller" layer: authenticate, authorize, validate,
- * then call the service inside a transaction. No business rules live here.
+ * Sales server actions. Each action authorises the caller, validates its input and
+ * delegates to the service inside a transaction. Business rules live in the service.
  */
 const createSchema = z.object({
   channelId: z.uuid(),

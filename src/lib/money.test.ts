@@ -9,8 +9,8 @@ describe("money", () => {
   });
 
   it("applies basis points without float drift", () => {
-    expect(applyBps(10_000, 1800)).toBe(1800); // 18% of ₹100
-    expect(applyBps(333, 1800)).toBe(60); // 59.94 -> 60
+    expect(applyBps(10_000, 1800)).toBe(1800); /* 18% of ₹100 */
+    expect(applyBps(333, 1800)).toBe(60); /* 59.94 -> 60 */
   });
 
   it("formats with Indian digit grouping", () => {

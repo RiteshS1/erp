@@ -2,12 +2,9 @@ import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 
-/**
- * Health check used by load balancers, uptime monitors and our Playwright
- * webServer config. It touches the database, so "healthy" means "can serve".
- */
+/** Health check for load balancers and uptime monitors. Verifies database connectivity. */
 export async function GET() {
-  await connection(); // always run at request time, never prerender
+  await connection();
   try {
     await db.execute(sql`select 1`);
     return Response.json({ status: "ok", db: "up" });

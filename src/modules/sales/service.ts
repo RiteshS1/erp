@@ -19,20 +19,17 @@ import { calculateDocument } from "@/modules/tax/gst";
 import { canTransition, nextStatus, type SalesOrderAction, type SalesOrderStatus } from "./state";
 
 /**
- * SALES RULES. Everything that may happen to a sales order happens in this file,
- * whether the request came from a person, the Amazon webhook or the demo seed.
+ * Sales service: order creation and every lifecycle transition.
  *
- * Three habits to notice:
- *  - Every function takes `tx`, an open transaction. The caller opens it, so creating
- *    and confirming can be one all-or-nothing unit.
- *  - The order row is locked (`lockOrder`) before its status is checked. Otherwise two
- *    people could both see "packed" and both ship it.
- *  - Failures the user can understand are thrown as DomainError; the throw undoes everything.
+ *  - Functions receive an open transaction, so callers can compose several steps atomically.
+ *  - The order row is locked before its status is checked, which prevents two concurrent
+ *    requests from applying the same transition.
+ *  - Expected failures are thrown as DomainError and roll the transaction back.
  */
 export type CreateSalesOrderInput = {
   channelId: string;
   customerId?: string | null;
-  warehouseId?: string | null; // defaults to the channel's warehouse
+  warehouseId?: string | null; /* defaults to the channel's warehouse */
   shipTo?: ShipTo | null;
   externalRef?: string | null;
   notes?: string | null;
@@ -40,10 +37,7 @@ export type CreateSalesOrderInput = {
   actorId: string | null;
 };
 
-/**
- * Minimum remaining shelf life we promise per channel type. A supermarket
- * buyer rejects stock with < 30 days left; a D2C shopper eats it this week.
- */
+/** Minimum remaining shelf life, in days, accepted per channel type. */
 const MIN_DAYS_TO_EXPIRY = { b2b: 30, marketplace: 15, d2c: 7, pos: 0 } as const;
 
 export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
@@ -67,7 +61,7 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
     throw new DomainError("CUSTOMER_REQUIRED", "B2B orders need a customer account");
   }
 
-  // GST place of supply = where the goods are delivered.
+  /* Place of supply is where the goods are delivered. */
   const placeOfSupply = input.shipTo?.stateCode ?? customerState ?? warehouse.stateCode;
   const intraState = placeOfSupply === warehouse.stateCode;
 
@@ -75,8 +69,10 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
   const productRows = await tx.select().from(products).where(inArray(products.id, productIds));
   const byId = new Map(productRows.map((p) => [p.id, p]));
 
-  // PRICE SNAPSHOT: copy price and tax rate onto the order line. If the product
-  // price changes next month, this order (and its invoice) must not change.
+  /*
+   * Price and tax rate are copied to the line, so later price changes do not
+   * affect existing orders.
+   */
   const priced = input.lines.map((l) => {
     const p = byId.get(l.productId);
     if (!p?.isActive) throw new DomainError("INVALID_PRODUCT", "Unknown or inactive product");
@@ -171,7 +167,10 @@ async function setStatus(
     .where(eq(salesOrders.id, orderId));
 }
 
-/** Confirm = reserve stock FEFO for every line. All lines or nothing (one transaction). */
+/**
+ * Confirm an order by reserving stock for every line, or none. Lines are processed in
+ * product order so that concurrent confirmations acquire locks in the same sequence.
+ */
 export async function confirmSalesOrder(tx: Tx, orderId: string, actorId: string | null, today: string) {
   const order = await lockOrder(tx, orderId);
   assertTransition(order.status, "confirm");
@@ -187,7 +186,7 @@ export async function confirmSalesOrder(tx: Tx, orderId: string, actorId: string
     .from(salesOrderLines)
     .innerJoin(products, eq(products.id, salesOrderLines.productId))
     .where(eq(salesOrderLines.orderId, orderId))
-    .orderBy(salesOrderLines.productId); // consistent lock order across concurrent confirms
+    .orderBy(salesOrderLines.productId);
 
   for (const line of lines) {
     const allocations = await reserveFefo(tx, {
@@ -218,7 +217,7 @@ export async function packSalesOrder(tx: Tx, orderId: string, actorId: string) {
   await audit(tx, { actorId, action: "sales_order.pack", entityType: "sales_order", entityId: orderId });
 }
 
-/** Ship = reserved stock physically leaves: release the reservation AND issue the stock. */
+/** Ship an order: release its reservations and issue the units from stock. */
 export async function shipSalesOrder(tx: Tx, orderId: string, actorId: string) {
   const order = await lockOrder(tx, orderId);
   assertTransition(order.status, "ship");
@@ -278,7 +277,6 @@ async function allocationsFor(tx: Tx, orderId: string) {
       and(
         eq(stockLevels.productId, salesOrderLines.productId),
         eq(stockLevels.warehouseId, salesOrderAllocations.warehouseId),
-        // IS NOT DISTINCT FROM treats NULL = NULL as true (non-batch-tracked items)
         sql`${stockLevels.batchId} is not distinct from ${salesOrderAllocations.batchId}`,
       ),
     )

@@ -8,7 +8,7 @@ function hrefWith(basePath: string, params: Record<string, string | undefined>) 
   return `${basePath}${qs.size ? `?${qs}` : ""}`;
 }
 
-/** URL-driven filters: the state lives in ?status=..., so filtered views are shareable links. */
+/** Filters backed by the query string, so that filtered views can be shared. */
 export function FilterTabs({
   basePath,
   param,

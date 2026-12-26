@@ -1,15 +1,11 @@
 @import "tailwindcss";
 
 /*
- * DESIGN TOKENS: the single source of truth for colour and type.
+ * Design tokens: the single source for colour and type. Components use semantic names
+ * (bg-surface, text-muted, border-line), never raw values.
  *
- * Components use semantic names (bg-surface, text-muted, border-line), never raw
- * hex. That is why the 2026 rebrand changed this file and a dozen components
- * instead of every screen. Rationale and rules: docs/design.md
- *
- * One rule to remember: `mark` (floor-tape yellow) means "you are here". It is
- * used for the current page, the current stage and the current day. It is never
- * decoration, and never a warning (that is `warn`).
+ * `mark` indicates the current position: the current page, stage or day. It is not used
+ * for decoration or for warnings, which use `warn`.
  */
 @theme inline {
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
@@ -40,7 +36,7 @@
   --ease-out-quick: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* SKUs, batch numbers, GSTINs: narrower with fixed-width digits, so codes scan in columns. */
+/* Codes and identifiers: narrower, with tabular digits. */
 @utility code {
   font-stretch: 87.5%;
   font-variant-numeric: tabular-nums;
@@ -56,7 +52,7 @@ body {
   color: var(--color-ink);
 }
 
-/* In the base layer, so a component can still opt out with outline-none. */
+/* Declared in the base layer so components can override it. */
 @layer base {
   :focus-visible {
     outline: 2px solid var(--color-ink);

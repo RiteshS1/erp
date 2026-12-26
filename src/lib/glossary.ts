@@ -1,8 +1,4 @@
-/**
- * Every piece of ERP or tax jargon the interface uses, explained once.
- * <Term id="fefo"> shows the entry as a tooltip; /help lists them all.
- * Writing: say what it is, then why it matters here. Two sentences at most.
- */
+/** Domain terms used in the interface. Rendered as tooltips by <Term> and listed on /help. */
 export const GLOSSARY = {
   sku: {
     term: "SKU",

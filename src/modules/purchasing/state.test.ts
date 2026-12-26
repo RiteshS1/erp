@@ -29,7 +29,7 @@ describe("purchase order rules", () => {
   });
 
   it("suggests reorder quantities in whole cases", () => {
-    expect(suggestReorderQty(150, 600, 24)).toBe(1056); // need 1050 -> 44 cases
+    expect(suggestReorderQty(150, 600, 24)).toBe(1056); /* need 1050 -> 44 cases */
     expect(suggestReorderQty(2000, 600, 24)).toBe(0);
     expect(suggestReorderQty(0, 10, 0)).toBe(20);
   });

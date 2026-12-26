@@ -1,7 +1,6 @@
 /**
- * The three documents that move through stages, described for people.
- * The LEGAL moves live in each module's state.ts; this file only explains them.
- * <StageTrack> renders it at the top of every document.
+ * Descriptions of the document lifecycles, rendered by <StageTrack>. Permitted transitions
+ * are defined in each module's state.ts.
  */
 export type Stage = { status: string; label: string; now: string; next?: string };
 export type Flow = { stages: Stage[]; cancelled: string };

@@ -47,9 +47,9 @@ test.describe("inventory", () => {
     await loginAs(page, "viewer@aurora.test");
     await page.goto("/inventory/stock?filter=low");
     await expect(page.getByRole("link", { name: "Below reorder point" })).toBeVisible();
-    // Seed puts every 4th SKU below reorder point at the Bengaluru DC.
+    /* Seed puts every 4th SKU below reorder point at the Bengaluru DC. */
     await expect(page.getByRole("cell", { name: "BLR-RDC" }).first()).toBeVisible();
-    // Viewers are read-only.
+    /* Viewers are read-only. */
     await expect(page.getByRole("link", { name: "Adjust stock" })).toHaveCount(0);
   });
 

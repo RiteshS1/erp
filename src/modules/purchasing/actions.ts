@@ -16,7 +16,10 @@ import {
   submitPurchaseOrder,
 } from "./service";
 
-/** Server actions for purchasing. Same four steps as everywhere: permission, validation, transaction, service. */
+/**
+ * Purchasing server actions. Each action authorises the caller, validates its input and
+ * delegates to the service inside a transaction.
+ */
 const createSchema = z.object({
   supplierId: z.uuid(),
   warehouseId: z.uuid(),

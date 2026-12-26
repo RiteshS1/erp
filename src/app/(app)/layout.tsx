@@ -6,8 +6,8 @@ import { UserMenu } from "@/components/shell/user-menu";
 import { COMPANY } from "@/lib/brand";
 
 /**
- * App shell. The frame (sidebar, header) is static and prerendered; the parts that
- * depend on who is signed in stream in behind <Suspense> (Partial Prerendering).
+ * Application shell. The frame is prerendered; sections that depend on the signed-in user
+ * stream in behind Suspense.
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (

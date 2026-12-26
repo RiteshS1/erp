@@ -11,12 +11,11 @@ export const DOC_PREFIX = {
 export type DocType = keyof typeof DOC_PREFIX;
 
 /**
- * Next gap-free document number, e.g. "SO-2026-000042".
+ * Return the next gap-free document number, e.g. "SO-2026-000042".
  *
- * The UPSERT takes a row lock on the (docType, year) counter, so concurrent
- * transactions queue up instead of getting duplicate numbers. MUST be called
- * inside the same transaction that inserts the document — if that transaction
- * rolls back, the counter increment rolls back too, so no number is skipped.
+ * The upsert locks the counter row, so concurrent transactions queue instead of receiving
+ * duplicates. Must run in the transaction that inserts the document: a rollback then also
+ * reverts the counter.
  */
 export async function nextDocumentNumber(tx: DbOrTx, docType: DocType, now = new Date()): Promise<string> {
   const year = now.getUTCFullYear();

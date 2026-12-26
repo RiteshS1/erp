@@ -1,9 +1,6 @@
-/**
- * Money helpers. All amounts are integers in minor units (paise).
- * ₹1,234.50 is stored as 123450.
- */
+/** Money helpers. Amounts are integers in minor units (paise): 1,234.50 rupees is 123450. */
 
-/** Round half away from zero — the convention used on Indian tax invoices. */
+/** Round half away from zero, the convention on Indian tax invoices. */
 export function roundHalfAwayFromZero(value: number): number {
   return Math.sign(value) * Math.round(Math.abs(value));
 }
@@ -20,7 +17,7 @@ export function formatINR(amountMinor: number): string {
   return inr.format(amountMinor / 100);
 }
 
-/** "1234.5" -> 123450. Parses user input safely without float drift. */
+/** Parse user input to minor units without floating-point drift: "1234.5" -> 123450. */
 export function parseRupeesToMinor(input: string): number {
   const trimmed = input.trim();
   if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) throw new Error(`Invalid amount: "${input}"`);
