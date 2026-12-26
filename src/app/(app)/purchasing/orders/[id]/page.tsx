@@ -1,9 +1,14 @@
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/badge";
-import { Card, CardHeader, PageHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Card, CardHeader, Fact, Facts, PageHeader } from "@/components/ui/card";
+import { HistoryCard } from "@/components/ui/history";
+import { StageTrack } from "@/components/ui/stage-track";
+import { Sub, Table, Td, Th, TotalRow } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { PURCHASE_FLOW } from "@/lib/flows";
+import { formatDate, formatQty } from "@/lib/format";
 import { formatINR } from "@/lib/money";
-import { can, PO_APPROVAL_THRESHOLD_MINOR } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { getPurchaseOrder } from "@/modules/purchasing/queries";
 import { canPo, poActions } from "@/modules/purchasing/state";
 import { requirePagePermission } from "@/server/session";
@@ -28,30 +33,24 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
   return (
     <>
       <PageHeader
+        back={{ href: "/purchasing/orders", label: "Purchase orders" }}
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             {po.number} <StatusBadge status={po.status} />
           </span>
         }
-        description={`${data.supplier} → ${data.warehouse}${po.expectedDate ? ` · expected ${po.expectedDate}` : ""}`}
+        description={`From ${data.supplier}, for ${data.warehouse}`}
         actions={<PoActions poId={po.id} actions={actions} />}
       />
+      <StageTrack flow={PURCHASE_FLOW} status={po.status} />
 
-      {po.status === "pending_approval" && (
-        <p className="border-warn/30 bg-warn-soft text-warn mb-4 rounded-md border px-3 py-2 text-sm">
-          Value is at or above {formatINR(PO_APPROVAL_THRESHOLD_MINOR)}: needs approval from finance or ops,
-          and not from {data.createdByName ?? "the buyer"}, who raised it.
-        </p>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-6 lg:col-span-2">
           <Card>
-            <CardHeader title="Lines" />
+            <CardHeader title="Items" />
             <Table>
               <thead>
                 <tr>
-                  <Th>SKU</Th>
                   <Th>Product</Th>
                   <Th align="right">Ordered</Th>
                   <Th align="right">Received</Th>
@@ -62,20 +61,18 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
               <tbody>
                 {lines.map(({ line, sku, name }) => (
                   <tr key={line.id}>
-                    <Td className="font-mono text-xs">{sku}</Td>
-                    <Td>{name}</Td>
-                    <Td align="right">{line.qtyOrdered.toLocaleString("en-IN")}</Td>
+                    <Td>
+                      <span className="font-medium">{name}</span>
+                      <Sub>
+                        <span className="code">{sku}</span>
+                      </Sub>
+                    </Td>
+                    <Td align="right">{formatQty(line.qtyOrdered)}</Td>
                     <Td
                       align="right"
-                      className={
-                        line.qtyReceived >= line.qtyOrdered
-                          ? "text-ok"
-                          : line.qtyReceived > 0
-                            ? "text-warn"
-                            : "text-muted"
-                      }
+                      className={line.qtyReceived >= line.qtyOrdered ? "text-ok font-medium" : undefined}
                     >
-                      {line.qtyReceived.toLocaleString("en-IN")}
+                      {formatQty(line.qtyReceived)}
                     </Td>
                     <Td align="right">{formatINR(line.unitCost)}</Td>
                     <Td align="right">{formatINR(line.lineTotal)}</Td>
@@ -83,26 +80,13 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
                 ))}
               </tbody>
               <tfoot>
-                <tr>
-                  <Td colSpan={5} align="right" className="text-muted">
-                    Taxable value
-                  </Td>
-                  <Td align="right">{formatINR(po.subtotal)}</Td>
-                </tr>
-                <tr>
-                  <Td colSpan={5} align="right" className="text-muted">
-                    {intra ? "CGST + SGST (input)" : "IGST (input)"}
-                  </Td>
-                  <Td align="right">{formatINR(po.taxTotal)}</Td>
-                </tr>
-                <tr>
-                  <Td colSpan={5} align="right" className="font-semibold">
-                    Grand total
-                  </Td>
-                  <Td align="right" className="font-semibold">
-                    {formatINR(po.grandTotal)}
-                  </Td>
-                </tr>
+                <TotalRow span={4} label="Before tax" value={formatINR(po.subtotal)} />
+                <TotalRow
+                  span={4}
+                  label={<Term id={intra ? "cgstSgst" : "igst"} />}
+                  value={formatINR(po.taxTotal)}
+                />
+                <TotalRow span={4} strong label="Total" value={formatINR(po.grandTotal)} />
               </tfoot>
             </Table>
           </Card>
@@ -129,7 +113,9 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
               <Table>
                 <thead>
                   <tr>
-                    <Th>GRN</Th>
+                    <Th>
+                      <Term id="grn" />
+                    </Th>
                     <Th>SKU</Th>
                     <Th>Batch</Th>
                     <Th>Expiry</Th>
@@ -140,12 +126,12 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
                 <tbody>
                   {receipts.map((r, i) => (
                     <tr key={i}>
-                      <Td className="font-medium">{r.number}</Td>
-                      <Td className="font-mono text-xs">{r.sku}</Td>
-                      <Td className="font-mono text-xs">{r.batchNo ?? "—"}</Td>
-                      <Td className="text-muted">{r.expiry ?? "—"}</Td>
-                      <Td align="right">{r.qty}</Td>
-                      <Td className="text-muted">{r.by}</Td>
+                      <Td className="code font-medium">{r.number}</Td>
+                      <Td className="code">{r.sku}</Td>
+                      <Td className="code">{r.batchNo ?? "None"}</Td>
+                      <Td className="whitespace-nowrap">{formatDate(r.expiry, "None")}</Td>
+                      <Td align="right">{formatQty(r.qty)}</Td>
+                      <Td>{r.by}</Td>
                     </tr>
                   ))}
                 </tbody>
@@ -154,36 +140,25 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
           )}
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           <Card>
             <CardHeader title="Details" />
-            <dl className="grid grid-cols-3 gap-x-3 gap-y-2 p-4 text-sm">
-              <dt className="text-muted">Supplier GSTIN</dt>
-              <dd className="col-span-2 font-mono text-xs">{data.supplierGstin ?? "—"}</dd>
-              <dt className="text-muted">Raised by</dt>
-              <dd className="col-span-2">{data.createdByName ?? "—"}</dd>
-              <dt className="text-muted">Approved</dt>
-              <dd className="col-span-2">
-                {po.approvedAt ? (data.approvedByName ?? "auto (below threshold)") : "—"}
-              </dd>
-            </dl>
+            <Facts>
+              <Fact label={<Term id="gstin">Supplier GSTIN</Term>}>
+                <span className="code">{data.supplierGstin ?? "Not registered"}</span>
+              </Fact>
+              <Fact label="Expected">{formatDate(po.expectedDate)}</Fact>
+              <Fact label="Raised by">{data.createdByName ?? "Unknown"}</Fact>
+              <Fact label={<Term id="approval">Approval</Term>}>
+                {po.approvedAt
+                  ? data.approvedByName
+                    ? `By ${data.approvedByName}`
+                    : "Automatic, below the limit"
+                  : "Not yet"}
+              </Fact>
+            </Facts>
           </Card>
-          <Card>
-            <CardHeader title="History" />
-            <ol className="flex flex-col gap-2.5 p-4 text-sm">
-              {history.map((h, i) => (
-                <li key={i} className="flex justify-between gap-2">
-                  <span>
-                    <span className="font-medium">{h.action.split(".")[1].replace("_", " ")}</span>{" "}
-                    <span className="text-muted">by {h.actor ?? "system"}</span>
-                  </span>
-                  <time className="text-faint text-xs">
-                    {h.at.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                  </time>
-                </li>
-              ))}
-            </ol>
-          </Card>
+          <HistoryCard entries={history} />
         </div>
       </div>
     </>

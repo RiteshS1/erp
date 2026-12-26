@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, linkClass } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { FilterTabs } from "@/components/ui/filter-tabs";
-import { EmptyRow, Table, Td, Th } from "@/components/ui/table";
+import { EmptyRow, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Term } from "@/components/ui/term";
+import { formatDate, humanize } from "@/lib/format";
 import { formatINR } from "@/lib/money";
 import { can } from "@/lib/rbac";
-import { listPurchaseOrders } from "@/modules/purchasing/queries";
+import { countPurchaseOrdersByStatus, listPurchaseOrders } from "@/modules/purchasing/queries";
 import { requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Purchase orders" };
@@ -18,12 +20,12 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
   const user = await requirePagePermission("purchasing:view");
   const sp = await searchParams;
   const status = STATUSES.find((s) => s === sp.status);
-  const rows = await listPurchaseOrders(status);
+  const [rows, counts] = await Promise.all([listPurchaseOrders(status), countPurchaseOrdersByStatus()]);
   return (
     <>
       <PageHeader
         title="Purchase orders"
-        description="POs of ₹1,00,000 or more need approval from someone other than the buyer."
+        guide="purchaseOrders"
         actions={
           can(user.role, "purchasing:create") && (
             <ButtonLink href="/purchasing/orders/new">New purchase order</ButtonLink>
@@ -31,18 +33,25 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
         }
       />
       <Card>
-        <div className="border-line border-b px-3 py-2.5">
-          <FilterTabs
-            basePath="/purchasing/orders"
-            param="status"
-            current={status}
-            options={[{ label: "All" }, ...STATUSES.map((s) => ({ value: s, label: s.replace("_", " ") }))]}
-          />
-        </div>
+        <FilterTabs
+          basePath="/purchasing/orders"
+          param="status"
+          current={status}
+          options={[
+            { label: "All" },
+            ...STATUSES.map((s) => ({
+              value: s,
+              label: humanize(s[0].toUpperCase() + s.slice(1)),
+              count: counts.get(s) ?? 0,
+            })),
+          ]}
+        />
         <Table>
           <thead>
             <tr>
-              <Th>PO</Th>
+              <Th>
+                <Term id="po">Order</Term>
+              </Th>
               <Th>Supplier</Th>
               <Th>Deliver to</Th>
               <Th>Expected</Th>
@@ -51,25 +60,28 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <EmptyRow colSpan={6}>No purchase orders yet.</EmptyRow>}
+            {rows.length === 0 && (
+              <EmptyRow colSpan={6}>
+                {status
+                  ? `No purchase orders are ${humanize(status)}.`
+                  : "No purchase orders yet. Raise one when stock runs low."}
+              </EmptyRow>
+            )}
             {rows.map((po) => (
-              <tr key={po.id} className="hover:bg-sunken/50">
+              <Tr key={po.id}>
                 <Td>
-                  <Link
-                    href={`/purchasing/orders/${po.id}`}
-                    className="text-brand font-medium hover:underline"
-                  >
+                  <Link href={`/purchasing/orders/${po.id}`} className={`${linkClass} code`}>
                     {po.number}
                   </Link>
                 </Td>
                 <Td>{po.supplier}</Td>
-                <Td className="text-muted">{po.warehouse}</Td>
-                <Td className="text-muted">{po.expectedDate ?? "—"}</Td>
+                <Td className="code">{po.warehouse}</Td>
+                <Td className="whitespace-nowrap">{formatDate(po.expectedDate)}</Td>
                 <Td>
                   <StatusBadge status={po.status} />
                 </Td>
                 <Td align="right">{formatINR(po.grandTotal)}</Td>
-              </tr>
+              </Tr>
             ))}
           </tbody>
         </Table>
