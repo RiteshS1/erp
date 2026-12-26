@@ -12,6 +12,7 @@ import {
   type ShipTo,
 } from "@/db/schema";
 import { DomainError, InvalidTransitionError, PG, pgConstraint, pgErrorCode } from "@/lib/errors";
+import type { Actor, UserActor } from "@/modules/core/actor";
 import { audit } from "@/modules/core/audit";
 import { nextDocumentNumber } from "@/modules/core/numbering";
 import { moveStock, releaseReservation, reserveFefo } from "@/modules/inventory/service";
@@ -34,7 +35,7 @@ export type CreateSalesOrderInput = {
   externalRef?: string | null;
   notes?: string | null;
   lines: { productId: string; qty: number; unitPrice?: number; discountBps?: number }[];
-  actorId: string | null;
+  actor: Actor;
 };
 
 /** Minimum remaining shelf life, in days, accepted per channel type. */
@@ -42,18 +43,28 @@ const MIN_DAYS_TO_EXPIRY = { b2b: 30, marketplace: 15, d2c: 7, pos: 0 } as const
 
 export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
   if (input.lines.length === 0) throw new DomainError("NO_LINES", "Add at least one product");
+  const { companyId } = input.actor;
 
-  const [channel] = await tx.select().from(salesChannels).where(eq(salesChannels.id, input.channelId));
+  const [channel] = await tx
+    .select()
+    .from(salesChannels)
+    .where(and(eq(salesChannels.id, input.channelId), eq(salesChannels.companyId, companyId)));
   if (!channel?.isActive) throw new DomainError("INVALID_CHANNEL", "Unknown or inactive sales channel");
 
   const warehouseId = input.warehouseId ?? channel.defaultWarehouseId;
   if (!warehouseId) throw new DomainError("NO_WAREHOUSE", "Choose a fulfilling warehouse");
-  const [warehouse] = await tx.select().from(warehouses).where(eq(warehouses.id, warehouseId));
+  const [warehouse] = await tx
+    .select()
+    .from(warehouses)
+    .where(and(eq(warehouses.id, warehouseId), eq(warehouses.companyId, companyId)));
   if (!warehouse?.isActive) throw new DomainError("INVALID_WAREHOUSE", "Unknown or inactive warehouse");
 
   let customerState: string | undefined;
   if (input.customerId) {
-    const [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId));
+    const [customer] = await tx
+      .select()
+      .from(customers)
+      .where(and(eq(customers.id, input.customerId), eq(customers.companyId, companyId)));
     if (!customer?.isActive) throw new DomainError("INVALID_CUSTOMER", "Unknown or inactive customer");
     customerState = customer.stateCode;
   }
@@ -66,7 +77,10 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
   const intraState = placeOfSupply === warehouse.stateCode;
 
   const productIds = [...new Set(input.lines.map((l) => l.productId))];
-  const productRows = await tx.select().from(products).where(inArray(products.id, productIds));
+  const productRows = await tx
+    .select()
+    .from(products)
+    .where(and(inArray(products.id, productIds), eq(products.companyId, companyId)));
   const byId = new Map(productRows.map((p) => [p.id, p]));
 
   /*
@@ -92,12 +106,13 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
     { intraState },
   );
 
-  const number = await nextDocumentNumber(tx, "sales_order");
+  const number = await nextDocumentNumber(tx, companyId, "sales_order");
   let order: typeof salesOrders.$inferSelect;
   try {
     [order] = await tx
       .insert(salesOrders)
       .values({
+        companyId,
         number,
         channelId: channel.id,
         externalRef: input.externalRef ?? null,
@@ -109,7 +124,7 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
         taxTotal: doc.taxTotal,
         grandTotal: doc.grandTotal,
         notes: input.notes ?? null,
-        createdBy: input.actorId,
+        createdBy: input.actor.id,
       })
       .returning();
   } catch (err) {
@@ -135,8 +150,7 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
       lineTotal: doc.lines[i].lineTotal,
     })),
   );
-  await audit(tx, {
-    actorId: input.actorId,
+  await audit(tx, input.actor, {
     action: "sales_order.create",
     entityType: "sales_order",
     entityId: order.id,
@@ -145,8 +159,12 @@ export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
   return order;
 }
 
-async function lockOrder(tx: Tx, orderId: string) {
-  const [order] = await tx.select().from(salesOrders).where(eq(salesOrders.id, orderId)).for("update");
+async function lockOrder(tx: Tx, orderId: string, companyId: string) {
+  const [order] = await tx
+    .select()
+    .from(salesOrders)
+    .where(and(eq(salesOrders.id, orderId), eq(salesOrders.companyId, companyId)))
+    .for("update");
   if (!order) throw new DomainError("NOT_FOUND", "Sales order not found");
   return order;
 }
@@ -171,8 +189,8 @@ async function setStatus(
  * Confirm an order by reserving stock for every line, or none. Lines are processed in
  * product order so that concurrent confirmations acquire locks in the same sequence.
  */
-export async function confirmSalesOrder(tx: Tx, orderId: string, actorId: string | null, today: string) {
-  const order = await lockOrder(tx, orderId);
+export async function confirmSalesOrder(tx: Tx, orderId: string, actor: Actor, today: string) {
+  const order = await lockOrder(tx, orderId, actor.companyId);
   assertTransition(order.status, "confirm");
   const [channel] = await tx.select().from(salesChannels).where(eq(salesChannels.id, order.channelId));
 
@@ -207,19 +225,19 @@ export async function confirmSalesOrder(tx: Tx, orderId: string, actorId: string
     );
   }
   await setStatus(tx, orderId, nextStatus(order.status, "confirm")!, { confirmedAt: new Date() });
-  await audit(tx, { actorId, action: "sales_order.confirm", entityType: "sales_order", entityId: orderId });
+  await audit(tx, actor, { action: "sales_order.confirm", entityType: "sales_order", entityId: orderId });
 }
 
-export async function packSalesOrder(tx: Tx, orderId: string, actorId: string) {
-  const order = await lockOrder(tx, orderId);
+export async function packSalesOrder(tx: Tx, orderId: string, actor: UserActor) {
+  const order = await lockOrder(tx, orderId, actor.companyId);
   assertTransition(order.status, "pack");
   await setStatus(tx, orderId, "packed");
-  await audit(tx, { actorId, action: "sales_order.pack", entityType: "sales_order", entityId: orderId });
+  await audit(tx, actor, { action: "sales_order.pack", entityType: "sales_order", entityId: orderId });
 }
 
 /** Ship an order: release its reservations and issue the units from stock. */
-export async function shipSalesOrder(tx: Tx, orderId: string, actorId: string) {
-  const order = await lockOrder(tx, orderId);
+export async function shipSalesOrder(tx: Tx, orderId: string, actor: UserActor) {
+  const order = await lockOrder(tx, orderId, actor.companyId);
   assertTransition(order.status, "ship");
   for (const a of await allocationsFor(tx, orderId)) {
     await releaseReservation(tx, a.stockLevelId, a.qty);
@@ -231,29 +249,28 @@ export async function shipSalesOrder(tx: Tx, orderId: string, actorId: string) {
       type: "issue",
       refType: "sales_order",
       refId: orderId,
-      actorId,
+      actor,
     });
   }
   await setStatus(tx, orderId, "shipped", { shippedAt: new Date() });
-  await audit(tx, { actorId, action: "sales_order.ship", entityType: "sales_order", entityId: orderId });
+  await audit(tx, actor, { action: "sales_order.ship", entityType: "sales_order", entityId: orderId });
 }
 
-export async function deliverSalesOrder(tx: Tx, orderId: string, actorId: string) {
-  const order = await lockOrder(tx, orderId);
+export async function deliverSalesOrder(tx: Tx, orderId: string, actor: UserActor) {
+  const order = await lockOrder(tx, orderId, actor.companyId);
   assertTransition(order.status, "deliver");
   await setStatus(tx, orderId, "delivered");
-  await audit(tx, { actorId, action: "sales_order.deliver", entityType: "sales_order", entityId: orderId });
+  await audit(tx, actor, { action: "sales_order.deliver", entityType: "sales_order", entityId: orderId });
 }
 
-export async function cancelSalesOrder(tx: Tx, orderId: string, actorId: string, reason: string) {
-  const order = await lockOrder(tx, orderId);
+export async function cancelSalesOrder(tx: Tx, orderId: string, actor: UserActor, reason: string) {
+  const order = await lockOrder(tx, orderId, actor.companyId);
   assertTransition(order.status, "cancel");
   if (order.status === "confirmed" || order.status === "packed") {
     for (const a of await allocationsFor(tx, orderId)) await releaseReservation(tx, a.stockLevelId, a.qty);
   }
   await setStatus(tx, orderId, "cancelled");
-  await audit(tx, {
-    actorId,
+  await audit(tx, actor, {
     action: "sales_order.cancel",
     entityType: "sales_order",
     entityId: orderId,

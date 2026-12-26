@@ -37,7 +37,7 @@ export async function createSalesOrderAction(input: CreateOrderInput): Promise<A
   const result = await toActionResult(async () => {
     const user = await requireActionPermission("sales:create");
     const data = createSchema.parse(input);
-    const order = await db.transaction((tx) => createSalesOrder(tx, { ...data, actorId: user.id }));
+    const order = await db.transaction((tx) => createSalesOrder(tx, { ...data, actor: user }));
     return { id: order.id };
   });
   if (result.ok) {
@@ -66,15 +66,15 @@ export async function salesOrderTransitionAction(
     await db.transaction(async (tx) => {
       switch (action) {
         case "confirm":
-          return confirmSalesOrder(tx, orderId, user.id, today);
+          return confirmSalesOrder(tx, orderId, user, today);
         case "pack":
-          return packSalesOrder(tx, orderId, user.id);
+          return packSalesOrder(tx, orderId, user);
         case "ship":
-          return shipSalesOrder(tx, orderId, user.id);
+          return shipSalesOrder(tx, orderId, user);
         case "deliver":
-          return deliverSalesOrder(tx, orderId, user.id);
+          return deliverSalesOrder(tx, orderId, user);
         case "cancel":
-          return cancelSalesOrder(tx, orderId, user.id, reason?.trim() || "No reason given");
+          return cancelSalesOrder(tx, orderId, user, reason?.trim() || "No reason given");
       }
     });
     return undefined;

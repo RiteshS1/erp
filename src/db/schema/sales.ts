@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { id, money, timestamps } from "./_helpers";
 import { user } from "./auth";
+import { companies } from "./company";
 import { batches } from "./inventory";
 import { customers, products, salesChannels, warehouses } from "./master";
 
@@ -47,7 +48,10 @@ export const salesOrders = pgTable(
   "sales_orders",
   {
     id: id(),
-    number: text().notNull().unique(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id),
+    number: text().notNull(),
     channelId: uuid()
       .notNull()
       .references(() => salesChannels.id),
@@ -72,8 +76,9 @@ export const salesOrders = pgTable(
     ...timestamps,
   },
   (t) => [
+    unique().on(t.companyId, t.number),
     unique("sales_orders_channel_external_ref").on(t.channelId, t.externalRef),
-    index().on(t.status, t.orderDate),
+    index().on(t.companyId, t.status, t.orderDate),
     index().on(t.customerId),
   ],
 );

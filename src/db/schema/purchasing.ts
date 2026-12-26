@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { check, date, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, date, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { id, money, timestamps } from "./_helpers";
 import { user } from "./auth";
+import { companies } from "./company";
 import { batches } from "./inventory";
 import { products, suppliers, warehouses } from "./master";
 
@@ -21,26 +22,33 @@ export const purchaseOrderStatusEnum = pgEnum("purchase_order_status", [
   "cancelled",
 ]);
 
-export const purchaseOrders = pgTable("purchase_orders", {
-  id: id(),
-  number: text().notNull().unique(),
-  supplierId: uuid()
-    .notNull()
-    .references(() => suppliers.id),
-  warehouseId: uuid()
-    .notNull()
-    .references(() => warehouses.id),
-  status: purchaseOrderStatusEnum().notNull().default("draft"),
-  expectedDate: date({ mode: "string" }),
-  subtotal: money().notNull().default(0),
-  taxTotal: money().notNull().default(0),
-  grandTotal: money().notNull().default(0),
-  notes: text(),
-  createdBy: text().references(() => user.id),
-  approvedBy: text().references(() => user.id),
-  approvedAt: timestamp({ withTimezone: true }),
-  ...timestamps,
-});
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: id(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id),
+    number: text().notNull(),
+    supplierId: uuid()
+      .notNull()
+      .references(() => suppliers.id),
+    warehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    status: purchaseOrderStatusEnum().notNull().default("draft"),
+    expectedDate: date({ mode: "string" }),
+    subtotal: money().notNull().default(0),
+    taxTotal: money().notNull().default(0),
+    grandTotal: money().notNull().default(0),
+    notes: text(),
+    createdBy: text().references(() => user.id),
+    approvedBy: text().references(() => user.id),
+    approvedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.companyId, t.number)],
+);
 
 export const purchaseOrderLines = pgTable(
   "purchase_order_lines",
@@ -67,19 +75,26 @@ export const purchaseOrderLines = pgTable(
 );
 
 /** Goods receipt note: the record of what physically arrived against a purchase order. */
-export const goodsReceipts = pgTable("goods_receipts", {
-  id: id(),
-  number: text().notNull().unique(),
-  poId: uuid()
-    .notNull()
-    .references(() => purchaseOrders.id),
-  warehouseId: uuid()
-    .notNull()
-    .references(() => warehouses.id),
-  receivedBy: text().references(() => user.id),
-  receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  notes: text(),
-});
+export const goodsReceipts = pgTable(
+  "goods_receipts",
+  {
+    id: id(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id),
+    number: text().notNull(),
+    poId: uuid()
+      .notNull()
+      .references(() => purchaseOrders.id),
+    warehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    receivedBy: text().references(() => user.id),
+    receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    notes: text(),
+  },
+  (t) => [unique().on(t.companyId, t.number)],
+);
 
 export const goodsReceiptLines = pgTable(
   "goods_receipt_lines",

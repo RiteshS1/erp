@@ -36,7 +36,7 @@ export async function createPoAction(
   const res = await toActionResult(async () => {
     const user = await requireActionPermission("purchasing:create");
     const data = createSchema.parse(input);
-    const po = await db.transaction((tx) => createPurchaseOrder(tx, { ...data, actorId: user.id }));
+    const po = await db.transaction((tx) => createPurchaseOrder(tx, { ...data, actor: user }));
     return { id: po.id };
   });
   if (res.ok) {
@@ -47,8 +47,8 @@ export async function createPoAction(
 }
 
 export async function reorderSuggestionsAction(warehouseId: string) {
-  await requireActionPermission("purchasing:create");
-  return getReorderSuggestions(z.uuid().parse(warehouseId));
+  const user = await requireActionPermission("purchasing:create");
+  return getReorderSuggestions(user.companyId, z.uuid().parse(warehouseId));
 }
 
 export async function poTransitionAction(
@@ -60,11 +60,11 @@ export async function poTransitionAction(
     const perm = action === "approve" || action === "reject" ? "purchasing:approve" : "purchasing:create";
     const user = await requireActionPermission(perm);
     await db.transaction(async (tx) => {
-      if (action === "submit") await submitPurchaseOrder(tx, poId, user.id);
-      else if (action === "approve") await approvePurchaseOrder(tx, poId, user.id);
+      if (action === "submit") await submitPurchaseOrder(tx, poId, user);
+      else if (action === "approve") await approvePurchaseOrder(tx, poId, user);
       else if (action === "reject")
-        await rejectPurchaseOrder(tx, poId, user.id, reason?.trim() || "No reason given");
-      else await cancelPurchaseOrder(tx, poId, user.id);
+        await rejectPurchaseOrder(tx, poId, user, reason?.trim() || "No reason given");
+      else await cancelPurchaseOrder(tx, poId, user);
     });
     return undefined;
   });
@@ -91,7 +91,7 @@ export async function receiveGoodsAction(
   const res = await toActionResult(async () => {
     const user = await requireActionPermission("purchasing:receive");
     const data = receiveSchema.parse(input);
-    const { grn } = await db.transaction((tx) => receiveGoods(tx, { ...data, actorId: user.id }));
+    const { grn } = await db.transaction((tx) => receiveGoods(tx, { ...data, actor: user }));
     return { grn: grn.number };
   });
   revalidatePath(`/purchasing/orders/${input.poId}`);

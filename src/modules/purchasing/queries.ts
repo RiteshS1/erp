@@ -16,7 +16,7 @@ import {
 } from "@/db/schema";
 import { suggestReorderQty } from "./state";
 
-export async function listPurchaseOrders(status?: string) {
+export async function listPurchaseOrders(companyId: string, status?: string) {
   return db
     .select({
       id: purchaseOrders.id,
@@ -31,20 +31,26 @@ export async function listPurchaseOrders(status?: string) {
     .from(purchaseOrders)
     .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
     .innerJoin(warehouses, eq(warehouses.id, purchaseOrders.warehouseId))
-    .where(status ? sql`${purchaseOrders.status} = ${status}` : undefined)
+    .where(
+      and(
+        eq(purchaseOrders.companyId, companyId),
+        status ? sql`${purchaseOrders.status} = ${status}` : undefined,
+      ),
+    )
     .orderBy(desc(purchaseOrders.createdAt))
     .limit(200);
 }
 
-export async function countPurchaseOrdersByStatus() {
+export async function countPurchaseOrdersByStatus(companyId: string) {
   const rows = await db
     .select({ status: purchaseOrders.status, n: count() })
     .from(purchaseOrders)
+    .where(eq(purchaseOrders.companyId, companyId))
     .groupBy(purchaseOrders.status);
   return new Map<string, number>(rows.map((r) => [r.status, r.n]));
 }
 
-export async function getPurchaseOrder(id: string) {
+export async function getPurchaseOrder(companyId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const creator = alias(user, "creator");
   const approver = alias(user, "approver");
@@ -64,7 +70,7 @@ export async function getPurchaseOrder(id: string) {
     .innerJoin(warehouses, eq(warehouses.id, purchaseOrders.warehouseId))
     .leftJoin(creator, eq(creator.id, purchaseOrders.createdBy))
     .leftJoin(approver, eq(approver.id, purchaseOrders.approvedBy))
-    .where(eq(purchaseOrders.id, id));
+    .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId)));
   if (!row) return null;
 
   const lines = await db
@@ -109,17 +115,19 @@ export async function getPurchaseOrder(id: string) {
   return { ...row, lines, receipts, history };
 }
 
-export async function getPoFormOptions() {
+export async function getPoFormOptions(companyId: string) {
   const [supplierRows, warehouseRows, productRows] = await Promise.all([
     db
       .select({ id: suppliers.id, code: suppliers.code, name: suppliers.name })
       .from(suppliers)
-      .where(eq(suppliers.isActive, true))
+      .where(and(eq(suppliers.companyId, companyId), eq(suppliers.isActive, true)))
       .orderBy(asc(suppliers.name)),
     db
       .select({ id: warehouses.id, code: warehouses.code, name: warehouses.name })
       .from(warehouses)
-      .where(sql`${warehouses.isActive} and ${warehouses.type} in ('central_dc', 'regional_dc')`)
+      .where(
+        sql`${warehouses.companyId} = ${companyId} and ${warehouses.isActive} and ${warehouses.type} in ('central_dc', 'regional_dc')`,
+      )
       .orderBy(asc(warehouses.code)),
     db
       .select({
@@ -130,7 +138,7 @@ export async function getPoFormOptions() {
         unitsPerCase: products.unitsPerCase,
       })
       .from(products)
-      .where(eq(products.isActive, true))
+      .where(and(eq(products.companyId, companyId), eq(products.isActive, true)))
       .orderBy(asc(products.sku)),
   ]);
   return { suppliers: supplierRows, warehouses: warehouseRows, products: productRows };
@@ -139,7 +147,7 @@ export async function getPoFormOptions() {
 /**
  * Replenishment suggestions for a warehouse: products below their reorder point, topped up in whole cases.
  */
-export async function getReorderSuggestions(warehouseId: string) {
+export async function getReorderSuggestions(companyId: string, warehouseId: string) {
   const rows = await db.execute<{
     product_id: string;
     available: number;
@@ -149,7 +157,7 @@ export async function getReorderSuggestions(warehouseId: string) {
     select p.id as product_id, coalesce(sum(sl.on_hand - sl.reserved), 0)::int as available, p.reorder_point, p.units_per_case
     from products p
     left join stock_levels sl on sl.product_id = p.id and sl.warehouse_id = ${warehouseId}
-    where p.is_active
+    where p.company_id = ${companyId} and p.is_active
     group by p.id
     having coalesce(sum(sl.on_hand - sl.reserved), 0) < p.reorder_point
   `);

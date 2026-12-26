@@ -1,8 +1,9 @@
-import { boolean, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { companies } from "./company";
 
 /**
- * Better Auth tables (user, session, account, verification). `role` is an application
- * field that drives role-based access control; see src/lib/rbac.ts.
+ * Better Auth tables (user, session, account, verification). `company_id` and
+ * `role` are application fields: the tenant a user belongs to and their access level.
  */
 export const roleEnum = pgEnum("role", [
   "admin",
@@ -20,6 +21,9 @@ export const user = pgTable("user", {
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
+  companyId: uuid()
+    .notNull()
+    .references(() => companies.id),
   role: roleEnum().notNull().default("viewer"),
   isActive: boolean().notNull().default(true),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
