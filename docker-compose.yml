@@ -1,21 +1,35 @@
-# Local development infrastructure.
-# Run `pnpm db:up` to start it. The app itself runs on your machine (pnpm dev),
-# only stateful services live in containers — this is the common "hybrid" setup.
+# LOCAL DATABASE, IN DOCKER
+#
+# What: runs PostgreSQL 18 in a container, so nobody has to install it and everybody
+#       (you, a teammate, CI) has the same version with the same settings.
+# How:  pnpm db:up    starts it and waits until it accepts connections
+#       pnpm db:down  removes the container; the data stays, because it is in a volume
+#       docker compose down -v   also deletes the data
+# Why not the app too: hot reload is faster directly on your machine. Only the part
+#       that is awkward to install, the database, lives in a container.
+#
+# Interview guide: docs/interview/01-docker.md
 services:
   postgres:
+    # A fixed major version. "latest" could jump to 19, which cannot read version 18 data files.
+    # "alpine" is a small Linux base, so the download is smaller.
     image: postgres:18-alpine
     container_name: erp-postgres
     restart: unless-stopped
+    # Read only on the first start, when the volume is empty. Changing them later does nothing.
     environment:
       POSTGRES_USER: erp
       POSTGRES_PASSWORD: erp
       POSTGRES_DB: erp
     ports:
+      # host:container. Your machine uses 5433, because 5432 is often taken already.
       - "5433:5432"
     volumes:
+      # Named volume: the data outlives the container.
       - erp-pgdata:/var/lib/postgresql
-      # Creates the separate erp_test database used by integration + e2e tests.
+      # Runs once, on the first start: creates erp_test, so tests never touch your dev data. :ro = read-only.
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    # "Started" is not "ready". pg_isready asks Postgres itself, and `up --wait` waits for the yes.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U erp -d erp"]
       interval: 2s

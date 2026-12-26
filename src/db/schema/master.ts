@@ -92,7 +92,7 @@ export const customers = pgTable("customers", {
   stateCode: text().notNull(),
   email: text(),
   phone: text(),
-  /** Credit limit in minor units; orders that would exceed it need approval. */
+  /** Credit limit in minor units. Shown on screen, not enforced yet (see docs/roadmap.md). */
   creditLimit: money().notNull().default(0),
   paymentTermsDays: integer().notNull().default(0),
   isActive: boolean().notNull().default(true),
