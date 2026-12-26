@@ -16,6 +16,10 @@ import {
 import { containsPattern } from "@/lib/like";
 import type { SalesOrderStatus } from "./state";
 
+/**
+ * READS for the sales screens. Writes live in service.ts. Keeping them apart lets a
+ * query join whatever a screen needs without touching the rules.
+ */
 export async function listSalesOrders(filters: {
   status?: SalesOrderStatus;
   channel?: string;

@@ -17,6 +17,13 @@ import { getOrCreateBatch, moveStock } from "@/modules/inventory/service";
 import { calculateDocument } from "@/modules/tax/gst";
 import { canPo, statusAfterReceipt, statusAfterSubmit, type PoAction, type PoStatus } from "./state";
 
+/**
+ * PURCHASING RULES, from request to goods on the shelf.
+ *
+ * Two controls an auditor would look for:
+ *  - Large orders need approval, and never from the person who raised them.
+ *  - Stock rises when goods are RECEIVED, by the quantity counted, not when they are ordered.
+ */
 export type CreatePoInput = {
   supplierId: string;
   warehouseId: string;
