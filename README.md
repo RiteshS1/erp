@@ -4,20 +4,35 @@ A multi-channel, multi-warehouse ERP covering sales, inventory, purchasing and a
 I built it while learning how to set up roles, day-to-day operations and role-based access control (RBAC)
 in business software.
 
-The demo company, Aurora Consumer Goods, is fictional: it sells through distributors, supermarkets, its own
-website, marketplaces and its own stores, from five warehouses, under Indian GST.
+It works as a template. A setup form asks for an industry, a company name, a brand colour and a role, then
+creates a separate company with its own products, stock, customers and order history. You can switch between
+the seven roles to see how the same business looks from each desk.
 
 [![CI](https://github.com/RiteshS1/erp/actions/workflows/ci.yml/badge.svg)](https://github.com/RiteshS1/erp/actions/workflows/ci.yml)
 
 ## Features
 
-| Module                      | Highlights                                                                                                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sales**                   | One order queue for 6 channels · `draft → confirmed → packed → shipped → delivered` state machine · FEFO stock reservation with per-channel shelf-life rules · GST (CGST+SGST / IGST) · MRP guard |
-| **Marketplace integration** | `POST /api/channels/:code/orders`: API-key auth, zod validation, **idempotent** retries                                                                                                           |
-| **Inventory**               | Append-only stock ledger · batch & expiry tracking · reservations · inter-warehouse transfers with in-transit state · adjustments with reasons · stock on hand with expiry warnings               |
-| **Purchasing**              | POs with ₹1 lakh approval threshold and separation of duties · reorder suggestions in whole cases · GRNs with batch/expiry, partial deliveries, over-receipt blocked                              |
-| **Platform**                | Role-based access (7 roles, separation of duties) · audit log · gap-free document numbers · dashboard KPIs in SQL                                                                                 |
+| Module              | Highlights                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Company setup**   | Five industry templates, white labelling (name, colour, vocabulary), an approval limit per company, data isolated per company |
+| **Roles**           | Seven roles with separation of duties, a short brief for each role, and a role switcher in demo companies                     |
+| **Sales**           | One order queue for six channels, stock reserved by earliest expiry, GST (CGST and SGST, or IGST), price ceiling check        |
+| **Marketplace API** | `POST /api/channels/:code/orders` with API keys, validation and idempotent retries                                            |
+| **Inventory**       | Append-only stock ledger, batch or lot tracking, reservations, transfers with an in-transit state, adjustments with reasons   |
+| **Purchasing**      | Approval above the limit by a second person, reorder suggestions in whole cases, partial deliveries, over-receipt blocked     |
+| **Platform**        | Audit log, gap-free document numbers, dashboard figures computed in SQL                                                       |
+
+Accounting, payroll and manufacturing are out of scope. Prices are in rupees and tax follows Indian GST.
+
+## How companies and roles work
+
+- Every business table carries a `company_id`. Services and queries take the acting user, and records of
+  another company behave as if they do not exist. Integration and browser tests cover this.
+- A role is a set of permissions defined in `src/lib/rbac.ts`. Pages and server actions check the permission;
+  hiding a button is only a convenience.
+- Industry templates live in `src/db/packs/`, and their vocabulary and defaults in `src/lib/industries.ts`. To
+  add an industry, add an entry to both and to the `industry` enum, then generate a migration.
+- Switching roles without a password works only in companies marked as demo.
 
 ## Run it locally
 
@@ -32,8 +47,10 @@ pnpm db:seed          # demo company, users, stock
 pnpm dev              # http://localhost:3000
 ```
 
-On the sign-in page, click a role to open the demo as that person. Or sign in by hand (password `Aurora@2026!`): `admin@`, `ops@`, `warehouse@`, `sales@`, `purchasing@`,
-`finance@`, `viewer@` + `aurora.test`. Each role sees a different app.
+Open http://localhost:3000 and choose **Set up your company**, or **Open the sample company** to look around
+Aurora Consumer Goods, a fictional snacks and home care business. To sign in to it by hand, use
+`admin@aurora.test` (or `ops@`, `warehouse@`, `sales@`, `purchasing@`, `finance@`, `viewer@`) with the
+password `Aurora@2026!`.
 
 Push a marketplace order:
 
