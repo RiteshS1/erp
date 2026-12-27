@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition, type CSSProperties } from "react";
+import { IndustryArt } from "@/components/art/industry-art";
+import { RoleArt } from "@/components/art/role-art";
 import { NAV } from "@/components/shell/nav-config";
 import { ICONS } from "@/components/shell/sidebar-nav";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,7 @@ import { brandVariables, monogram } from "@/lib/theme";
 import { createCompanyAction } from "@/modules/company/actions";
 
 const option =
-  "border-line hover:bg-canvas has-checked:bg-sunken flex cursor-pointer items-start gap-3 border-b px-4 py-3 last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink";
+  "border-line hover:bg-canvas has-checked:bg-sunken flex cursor-pointer items-center gap-3 border-b px-4 py-2.5 last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink";
 
 export function SetupForm({
   initialIndustry,
@@ -55,9 +57,10 @@ export function SetupForm({
                   value={id}
                   checked={industry === id}
                   onChange={() => setIndustry(id)}
-                  className="accent-ink mt-0.5 size-4 shrink-0 outline-none"
+                  className="accent-ink size-4 shrink-0 outline-none"
                 />
-                <span className="leading-5">
+                <IndustryArt industry={id} className="order-last h-10 shrink-0" />
+                <span className="flex-1 leading-5">
                   <span className="block font-medium">{INDUSTRIES[id].label}</span>
                   <span className="text-muted block">{INDUSTRIES[id].summary}</span>
                 </span>
@@ -92,9 +95,10 @@ export function SetupForm({
                   value={r}
                   checked={role === r}
                   onChange={() => setRole(r)}
-                  className="accent-ink mt-0.5 size-4 shrink-0 outline-none"
+                  className="accent-ink size-4 shrink-0 outline-none"
                 />
-                <span className="leading-5">
+                <RoleArt role={r} className="order-last h-10 shrink-0" />
+                <span className="flex-1 leading-5">
                   <span className="block font-medium">{ROLE_LABEL[r]}</span>
                   <span className="text-muted block">{ROLE_STORIES[r].summary}</span>
                 </span>
@@ -179,6 +183,7 @@ function Preview({
         </ul>
       </div>
       <div className="min-w-0 p-4">
+        <RoleArt role={role} className="float-right ml-3 h-16" />
         <p className="text-lg font-semibold font-stretch-semi-expanded">{ROLE_LABEL[role]}</p>
         <p className="text-muted mt-1 leading-5">{story.story}</p>
         <ul className="border-line bg-surface mt-4 rounded-md border">
