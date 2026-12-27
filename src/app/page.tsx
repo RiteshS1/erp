@@ -4,7 +4,7 @@ import Link from "next/link";
 import { IndustryArt } from "@/components/art/industry-art";
 import { RoleArt } from "@/components/art/role-art";
 import { JourneyArt } from "@/components/art/spot-art";
-import { GodownScene } from "@/components/marketing/godown-scene";
+import { WarehouseScene } from "@/components/marketing/warehouse-scene";
 import { Notebooks } from "@/components/marketing/notebooks";
 import { RoleExplorer } from "@/components/marketing/role-explorer";
 import { SiteFooter } from "@/components/marketing/site-footer";
@@ -138,7 +138,7 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-            <GodownScene />
+            <WarehouseScene />
           </div>
         </div>
 

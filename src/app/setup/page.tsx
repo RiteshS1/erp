@@ -27,11 +27,12 @@ export default function SetupPage({ searchParams }: PageProps<"/setup">) {
   );
 }
 
-/** Links from the landing page can preselect an industry or a role. */
+/** Links can preselect an industry or a role. The key applies them when the form is already open. */
 async function Form({ searchParams }: Pick<PageProps<"/setup">, "searchParams">) {
   const { industry, role } = await searchParams;
   return (
     <SetupForm
+      key={`${industry}-${role}`}
       initialIndustry={INDUSTRY_IDS.find((i) => i === industry) ?? ("consumer_goods" satisfies Industry)}
       initialRole={ROLES.find((r) => r === role) ?? ("admin" satisfies Role)}
     />

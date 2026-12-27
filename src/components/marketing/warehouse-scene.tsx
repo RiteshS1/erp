@@ -110,7 +110,7 @@ const slot = (i: number) => ({
  * moves cartons through the building and updates the figures of every room, using the
  * same stock and reorder rules as the application.
  */
-export function GodownScene() {
+export function WarehouseScene() {
   const [step, setStep] = useState(0);
   const now = figures(step);
   const before = figures(Math.max(0, step - 1));
