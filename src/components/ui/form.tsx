@@ -3,19 +3,20 @@ import type { GlossaryId } from "@/lib/glossary";
 import { cn } from "./cn";
 import { Term } from "./term";
 
-const control =
-  "h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink transition-colors duration-150 placeholder:text-faint hover:border-faint focus:border-ink disabled:bg-sunken disabled:text-faint";
+/** Shared look of text inputs and selects. The focus ring uses the "you are here" colour. */
+export const controlClass =
+  "h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink transition-colors duration-150 placeholder:text-faint hover:border-faint focus:border-ink focus:ring-mark/45 focus:ring-3 outline-none disabled:bg-sunken disabled:text-faint";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(control, className)} {...props} />;
+  return <input className={cn(controlClass, className)} {...props} />;
 }
 
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(control, "pr-8", className)} {...props} />;
+  return <select className={cn(controlClass, "pr-8", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(control, "h-auto min-h-20 py-2", className)} {...props} />;
+  return <textarea className={cn(controlClass, "h-auto min-h-20 py-2", className)} {...props} />;
 }
 
 export function Field({

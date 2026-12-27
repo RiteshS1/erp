@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { batches, products, stockMovements, stockTransferLines, user, warehouses } from "@/db/schema";
 import { containsPattern } from "@/lib/like";
+import type { Paging } from "@/lib/paging";
 
 /** Read models for the inventory screens. Aggregation happens in SQL. */
 export async function listWarehouses(companyId: string) {
@@ -16,8 +17,9 @@ export async function listWarehouses(companyId: string) {
 /** Stock on hand per product and warehouse, aggregated over batches. */
 export async function getStockOnHand(
   companyId: string,
-  filters: { warehouseId?: string; q?: string; lowOnly?: boolean },
+  filters: { warehouseId?: string; q?: string; lowOnly?: boolean } & Paging,
 ) {
+  const { page, pageSize } = filters;
   const where: SQL[] = [sql`p.company_id = ${companyId}`];
   if (filters.warehouseId) where.push(sql`w.id = ${filters.warehouseId}`);
   if (filters.q)
@@ -39,6 +41,8 @@ export async function getStockOnHand(
     nearest_expiry: string | null;
     batch_count: number;
     value: string;
+    total: number;
+    total_value: string;
   }>(sql`
     select p.id as product_id, p.sku, p.name, p.category,
            w.id as warehouse_id, w.code as warehouse, w.type as warehouse_type,
@@ -46,7 +50,9 @@ export async function getStockOnHand(
            sum(sl.on_hand - sl.reserved)::int as available, p.reorder_point,
            min(b.expiry_date) filter (where sl.on_hand > 0)::text as nearest_expiry,
            count(*) filter (where sl.on_hand > 0)::int as batch_count,
-           sum(sl.on_hand::bigint * p.cost_price) as value
+           sum(sl.on_hand::bigint * p.cost_price) as value,
+           count(*) over ()::int as total,
+           sum(sum(sl.on_hand::bigint * p.cost_price)) over () as total_value
     from stock_levels sl
     join products p on p.id = sl.product_id
     join warehouses w on w.id = sl.warehouse_id
@@ -55,9 +61,16 @@ export async function getStockOnHand(
     group by p.id, w.id
     ${filters.lowOnly ? sql`having sum(sl.on_hand - sl.reserved) < p.reorder_point and w.type in ('central_dc','regional_dc')` : sql``}
     order by p.sku, w.code
-    limit 500
+    limit ${pageSize} offset ${(page - 1) * pageSize}
   `);
-  return rows.map((r) => ({ ...r, value: Number(r.value) }));
+  if (!rows.length && page > 1) return getStockOnHand(companyId, { ...filters, page: 1 });
+  return {
+    rows: rows.map((r) => ({ ...r, value: Number(r.value) })),
+    total: rows[0]?.total ?? 0,
+    totalValue: Number(rows[0]?.total_value ?? 0),
+    page,
+    pageSize,
+  };
 }
 
 export async function getBatchesForStock(companyId: string, productId: string, warehouseId: string) {
@@ -83,11 +96,9 @@ export async function listMovements(
     warehouseId?: string;
     type?: string;
     q?: string;
-    page?: number;
-  },
+  } & Paging,
 ) {
-  const pageSize = 50;
-  const page = Math.max(1, filters.page ?? 1);
+  const { page, pageSize } = filters;
   const where: SQL[] = [eq(products.companyId, companyId)];
   if (filters.warehouseId) where.push(eq(stockMovements.warehouseId, filters.warehouseId));
   if (filters.type) where.push(sql`${stockMovements.type} = ${filters.type}`);
@@ -120,11 +131,16 @@ export async function listMovements(
     .orderBy(desc(stockMovements.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
+  if (!rows.length && page > 1) return listMovements(companyId, { ...filters, page: 1 });
   return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }
 
-export async function listTransfers(companyId: string) {
-  return db.execute<{
+export async function listTransfers(companyId: string, filters: { q?: string; status?: string } & Paging) {
+  const { page, pageSize } = filters;
+  const where: SQL[] = [sql`t.company_id = ${companyId}`];
+  if (filters.status) where.push(sql`t.status = ${filters.status}`);
+  if (filters.q) where.push(sql`t.number ilike ${containsPattern(filters.q)}`);
+  const rows = await db.execute<{
     id: string;
     number: string;
     status: string;
@@ -133,18 +149,22 @@ export async function listTransfers(companyId: string) {
     lines: number;
     units: number;
     created_at: Date;
+    total: number;
   }>(sql`
     select t.id, t.number, t.status, fw.code as from_wh, tw.code as to_wh,
-           count(l.id)::int as lines, coalesce(sum(l.qty), 0)::int as units, t.created_at
+           count(l.id)::int as lines, coalesce(sum(l.qty), 0)::int as units, t.created_at,
+           count(*) over ()::int as total
     from stock_transfers t
     join warehouses fw on fw.id = t.from_warehouse_id
     join warehouses tw on tw.id = t.to_warehouse_id
     left join stock_transfer_lines l on l.transfer_id = t.id
-    where t.company_id = ${companyId}
+    where ${sql.join(where, sql` and `)}
     group by t.id, fw.code, tw.code
-    order by t.created_at desc
-    limit 200
+    order by t.created_at desc, t.id desc
+    limit ${pageSize} offset ${(page - 1) * pageSize}
   `);
+  if (!rows.length && page > 1) return listTransfers(companyId, { ...filters, page: 1 });
+  return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }
 
 export async function getTransfer(companyId: string, id: string) {

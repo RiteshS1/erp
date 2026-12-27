@@ -3,10 +3,12 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { FilterTabs } from "@/components/ui/filter-tabs";
+import { Pagination } from "@/components/ui/pagination";
 import { FilterBar } from "@/components/ui/search-form";
 import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
 import { Term } from "@/components/ui/term";
 import { formatDate, formatQty, formatRupees, plural } from "@/lib/format";
+import { idParam, parsePaging, textParam } from "@/lib/paging";
 import { can } from "@/lib/rbac";
 import { getStockOnHand, listWarehouses } from "@/modules/inventory/queries";
 import { getCurrentProfile, requirePagePermission } from "@/server/session";
@@ -21,14 +23,13 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
   const user = await requirePagePermission("inventory:view");
   const { terms, tracksExpiry } = await getCurrentProfile();
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 50) : undefined;
-  const warehouseId = typeof sp.warehouse === "string" && sp.warehouse ? sp.warehouse : undefined;
+  const q = textParam(sp.q);
+  const warehouseId = idParam(sp.warehouse);
   const lowOnly = sp.filter === "low";
-  const [warehouses, rows] = await Promise.all([
+  const [warehouses, { rows, total, totalValue, page, pageSize }] = await Promise.all([
     listWarehouses(user.companyId),
-    getStockOnHand(user.companyId, { q, warehouseId, lowOnly }),
+    getStockOnHand(user.companyId, { q, warehouseId, lowOnly, ...parsePaging(sp) }),
   ]);
-  const totalValue = rows.reduce((a, r) => a + r.value, 0);
 
   return (
     <>
@@ -54,13 +55,13 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
           basePath="/inventory/stock"
           param="filter"
           current={lowOnly ? "low" : undefined}
-          keep={{ q, warehouse: warehouseId }}
+          keep={{ q, warehouse: warehouseId, size: textParam(sp.size) }}
           options={[{ label: "All stock" }, { value: "low", label: "Below reorder point" }]}
         />
         <FilterBar
           action="/inventory/stock"
           q={q}
-          hidden={{ filter: lowOnly ? "low" : undefined }}
+          keep={{ filter: lowOnly ? "low" : undefined, size: textParam(sp.size) }}
           selects={[
             {
               name: "warehouse",
@@ -145,6 +146,13 @@ export default async function StockPage({ searchParams }: PageProps<"/inventory/
             })}
           </tbody>
         </Table>
+        <Pagination
+          basePath="/inventory/stock"
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          params={{ filter: lowOnly ? "low" : undefined, q, warehouse: warehouseId }}
+        />
       </Card>
     </>
   );

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, PageHeader } from "@/components/ui/card";
-import { Pagination } from "@/components/ui/filter-tabs";
+import { Pagination } from "@/components/ui/pagination";
 import { FilterBar } from "@/components/ui/search-form";
 import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
 import { Term } from "@/components/ui/term";
 import { formatDateTime, formatQty, humanize } from "@/lib/format";
+import { idParam, parsePaging, textParam } from "@/lib/paging";
 import { listMovements, listWarehouses } from "@/modules/inventory/queries";
 import { getCurrentProfile, requirePagePermission } from "@/server/session";
 
@@ -22,13 +23,12 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
   const user = await requirePagePermission("inventory:view");
   const { terms } = await getCurrentProfile();
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 50) : undefined;
-  const warehouseId = typeof sp.warehouse === "string" && sp.warehouse ? sp.warehouse : undefined;
+  const q = textParam(sp.q);
+  const warehouseId = idParam(sp.warehouse);
   const type = TYPES.find((t) => t === sp.type);
-  const page = Number(sp.page) || 1;
-  const [warehouses, { rows, total, pageSize }] = await Promise.all([
+  const [warehouses, { rows, total, page, pageSize }] = await Promise.all([
     listWarehouses(user.companyId),
-    listMovements(user.companyId, { q, warehouseId, type, page }),
+    listMovements(user.companyId, { q, warehouseId, type, ...parsePaging(sp) }),
   ]);
 
   return (
@@ -38,6 +38,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
         <FilterBar
           action="/inventory/movements"
           q={q}
+          keep={{ size: textParam(sp.size) }}
           selects={[
             {
               name: "warehouse",
