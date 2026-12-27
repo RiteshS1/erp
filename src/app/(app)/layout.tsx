@@ -38,12 +38,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense>
           <AppSidebarNav />
         </Suspense>
-        <p className="text-faint mt-auto px-5 py-4 text-xs">
-          Runs on{" "}
-          <Link href="/" className="hover:text-ink underline underline-offset-2">
-            {PRODUCT}
-          </Link>
-        </p>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="border-line bg-surface sticky top-0 z-10 flex h-14 items-center gap-3 border-b px-4 md:px-8">
@@ -64,6 +58,20 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <main id="content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
+        <footer className="text-muted border-line mx-4 mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t py-5 text-[13px] md:mx-8">
+          <Link href="/help" className="hover:text-ink">
+            How it works
+          </Link>
+          <Link href="/help#access" className="hover:text-ink">
+            Who can do what
+          </Link>
+          <Link href="/help#terms" className="hover:text-ink">
+            Terms explained
+          </Link>
+          <Link href="/" className="hover:text-ink sm:ml-auto">
+            Runs on {PRODUCT}
+          </Link>
+        </footer>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -14,10 +14,16 @@ import {
   user,
   warehouses,
 } from "@/db/schema";
+import { containsPattern } from "@/lib/like";
+import type { Paging } from "@/lib/paging";
 import { suggestReorderQty } from "./state";
 
-export async function listPurchaseOrders(companyId: string, status?: string) {
-  return db
+export async function listPurchaseOrders(
+  companyId: string,
+  filters: { status?: string; q?: string } & Paging,
+) {
+  const { page, pageSize, status, q } = filters;
+  const rows = await db
     .select({
       id: purchaseOrders.id,
       number: purchaseOrders.number,
@@ -27,6 +33,7 @@ export async function listPurchaseOrders(companyId: string, status?: string) {
       grandTotal: purchaseOrders.grandTotal,
       expectedDate: purchaseOrders.expectedDate,
       createdAt: purchaseOrders.createdAt,
+      total: sql<number>`count(*) over ()`.mapWith(Number),
     })
     .from(purchaseOrders)
     .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
@@ -35,10 +42,16 @@ export async function listPurchaseOrders(companyId: string, status?: string) {
       and(
         eq(purchaseOrders.companyId, companyId),
         status ? sql`${purchaseOrders.status} = ${status}` : undefined,
+        q
+          ? or(ilike(purchaseOrders.number, containsPattern(q)), ilike(suppliers.name, containsPattern(q)))
+          : undefined,
       ),
     )
-    .orderBy(desc(purchaseOrders.createdAt))
-    .limit(200);
+    .orderBy(desc(purchaseOrders.createdAt), desc(purchaseOrders.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  if (!rows.length && page > 1) return listPurchaseOrders(companyId, { ...filters, page: 1 });
+  return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }
 
 export async function countPurchaseOrdersByStatus(companyId: string) {

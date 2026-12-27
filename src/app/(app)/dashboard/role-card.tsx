@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { RoleArt } from "@/components/art/role-art";
 import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { ROLE_STORIES } from "@/lib/role-stories";
 
@@ -39,6 +40,7 @@ export function RoleCard({ role, company }: { role: Role; company: string }) {
       </summary>
       <div className="border-line grid border-t lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="p-4 lg:pr-8">
+          <RoleArt role={role} className="mb-4 h-24" />
           <p className="text-base leading-6">{story.story}</p>
           <p className="text-muted mt-3 leading-5">{story.limits}</p>
         </div>

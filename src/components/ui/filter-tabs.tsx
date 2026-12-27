@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { formatQty } from "@/lib/format";
+import { hrefWith } from "@/lib/paging";
 import { cn } from "./cn";
-
-function hrefWith(basePath: string, params: Record<string, string | undefined>) {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
-  return `${basePath}${qs.size ? `?${qs}` : ""}`;
-}
 
 /** Filters backed by the query string, so that filtered views can be shared. */
 export function FilterTabs({
@@ -43,45 +38,6 @@ export function FilterTabs({
           </Link>
         );
       })}
-    </div>
-  );
-}
-
-export function Pagination({
-  basePath,
-  page,
-  pageSize,
-  total,
-  params,
-}: {
-  basePath: string;
-  page: number;
-  pageSize: number;
-  total: number;
-  params: Record<string, string | undefined>;
-}) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (total === 0) return null;
-  const href = (p: number) => hrefWith(basePath, { ...params, page: p > 1 ? String(p) : undefined });
-  const link = "border-line-strong hover:bg-sunken rounded-md border px-3 py-1";
-  return (
-    <div className="border-line text-muted flex items-center justify-between border-t px-4 py-2.5 text-[13px]">
-      <span className="tabular-nums">
-        {formatQty((page - 1) * pageSize + 1)} to {formatQty(Math.min(page * pageSize, total))} of{" "}
-        {formatQty(total)}
-      </span>
-      <div className="flex gap-2">
-        {page > 1 && (
-          <Link className={link} href={href(page - 1)}>
-            Previous
-          </Link>
-        )}
-        {page < pages && (
-          <Link className={link} href={href(page + 1)}>
-            Next
-          </Link>
-        )}
-      </div>
     </div>
   );
 }

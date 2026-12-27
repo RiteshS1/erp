@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
@@ -9,6 +10,10 @@ import { defineConfig } from "vitest/config";
  */
 export default defineConfig({
   plugins: [tsconfigPaths()],
+  /* Next.js replaces this guard at build time; the tests run on the server. */
+  resolve: {
+    alias: { "server-only": fileURLToPath(new URL("./node_modules/server-only/empty.js", import.meta.url)) },
+  },
   test: {
     coverage: {
       provider: "v8",

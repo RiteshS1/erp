@@ -57,6 +57,9 @@ export async function generateHistory(
     await db.select().from(s.warehouses).where(eq(s.warehouses.companyId, companyId)),
   );
 
+  /* Lets this transaction move ledger and audit entries to the day of their order. */
+  await db.execute(sql`select set_config('erp.backdating', 'on', true)`);
+
   /* Relative share of orders per channel. */
   const mix = ["GT", "GT", "GT", "MT", "MT", "D2C", "D2C", "AMZ", "AMZ", "AMZ", "FLK", "FLK", "POS", "POS"];
   let created = 0;
@@ -133,5 +136,6 @@ export async function generateHistory(
     await submitPurchaseOrder(db, draft.id, actors.purchasing);
   }
 
+  await db.execute(sql`select set_config('erp.backdating', 'off', true)`);
   return { created, skipped };
 }

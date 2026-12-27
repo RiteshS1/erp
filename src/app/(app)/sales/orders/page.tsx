@@ -3,12 +3,14 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
 import { ButtonLink, linkClass } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
-import { FilterTabs, Pagination } from "@/components/ui/filter-tabs";
+import { FilterTabs } from "@/components/ui/filter-tabs";
+import { Pagination } from "@/components/ui/pagination";
 import { FilterBar } from "@/components/ui/search-form";
 import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
 import { Term } from "@/components/ui/term";
 import { formatDate, humanize } from "@/lib/format";
 import { formatINR } from "@/lib/money";
+import { parsePaging, textParam } from "@/lib/paging";
 import { can } from "@/lib/rbac";
 import { countSalesOrdersByStatus, listSalesOrders } from "@/modules/sales/queries";
 import type { SalesOrderStatus } from "@/modules/sales/state";
@@ -32,10 +34,9 @@ export default async function SalesOrdersPage({ searchParams }: PageProps<"/sale
   const sp = await searchParams;
   const status = STATUSES.find((s) => s === sp.status);
   const channel = CHANNELS.find((c) => c.value === sp.channel)?.value;
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 50) : undefined;
-  const page = Number(sp.page) || 1;
-  const [{ rows, total, pageSize }, counts] = await Promise.all([
-    listSalesOrders(user.companyId, { status, channel, q, page }),
+  const q = textParam(sp.q);
+  const [{ rows, total, page, pageSize }, counts] = await Promise.all([
+    listSalesOrders(user.companyId, { status, channel, q, ...parsePaging(sp) }),
     countSalesOrdersByStatus(user.companyId),
   ]);
   /* Counts cover all orders and are hidden while a search is active. */
@@ -55,7 +56,7 @@ export default async function SalesOrdersPage({ searchParams }: PageProps<"/sale
           basePath="/sales/orders"
           param="status"
           current={status}
-          keep={{ channel, q }}
+          keep={{ channel, q, size: textParam(sp.size) }}
           options={[
             { label: "All" },
             ...STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1), count: countOf(s) })),
@@ -64,8 +65,8 @@ export default async function SalesOrdersPage({ searchParams }: PageProps<"/sale
         <FilterBar
           action="/sales/orders"
           q={q}
-          placeholder="Order number or customer"
-          hidden={{ status }}
+          placeholder="Search by order number or customer"
+          keep={{ status, size: textParam(sp.size) }}
           selects={[{ name: "channel", label: "Channel", value: channel, options: CHANNELS }]}
         />
         <Table>

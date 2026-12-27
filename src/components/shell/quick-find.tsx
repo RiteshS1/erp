@@ -83,29 +83,32 @@ export function QuickFind({ groups }: { groups: NavGroup[] }) {
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="bg-surface text-ink mx-auto mt-[12vh] w-[min(36rem,calc(100vw-2rem))] rounded-lg shadow-xl"
       >
-        <input
-          autoFocus
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
-          aria-label="Find"
-          value={q}
-          onChange={(e) => onType(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              const step = e.key === "ArrowDown" ? 1 : -1;
-              if (hits.length) setActive((active + step + hits.length) % hits.length);
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              open(hits[active]);
-            }
-          }}
-          placeholder="SO-2026-000123, chips, transfers"
-          className="placeholder:text-faint h-14 w-full px-5 text-base outline-none"
-        />
+        <div className="flex items-center pl-5">
+          <Search size={18} strokeWidth={1.75} className="text-faint shrink-0" />
+          <input
+            autoFocus
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
+            aria-label="Find"
+            value={q}
+            onChange={(e) => onType(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const step = e.key === "ArrowDown" ? 1 : -1;
+                if (hits.length) setActive((active + step + hits.length) % hits.length);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                open(hits[active]);
+              }
+            }}
+            placeholder="Type an order number, product or screen"
+            className="placeholder:text-faint h-14 w-full pr-5 pl-3 text-base outline-none"
+          />
+        </div>
         <ul id={listId} role="listbox" className="border-line max-h-[50vh] overflow-y-auto border-t p-2">
           {hits.map((h, i) => (
             <li
@@ -130,6 +133,11 @@ export function QuickFind({ groups }: { groups: NavGroup[] }) {
             </li>
           )}
         </ul>
+        <p className="border-line text-muted hidden gap-5 border-t px-5 py-2.5 text-xs sm:flex">
+          <span>Up and down to choose</span>
+          <span>Enter to open</span>
+          <span>Esc to close</span>
+        </p>
       </dialog>
     </>
   );

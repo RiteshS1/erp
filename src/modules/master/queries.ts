@@ -1,7 +1,9 @@
 import "server-only";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, customers, products, salesChannels, suppliers, user, warehouses } from "@/db/schema";
+import { containsPattern } from "@/lib/like";
+import type { Paging } from "@/lib/paging";
 
 export const listProducts = (companyId: string) =>
   db.select().from(products).where(eq(products.companyId, companyId)).orderBy(asc(products.sku));
@@ -47,8 +49,9 @@ export async function listChannels(companyId: string) {
     .orderBy(asc(salesChannels.code));
 }
 
-export async function listAuditLog(companyId: string, limit = 200) {
-  return db
+export async function listAuditLog(companyId: string, filters: { q?: string; record?: string } & Paging) {
+  const { page, pageSize, q, record } = filters;
+  const rows = await db
     .select({
       id: auditLogs.id,
       at: auditLogs.createdAt,
@@ -58,10 +61,20 @@ export async function listAuditLog(companyId: string, limit = 200) {
       data: auditLogs.data,
       actor: user.name,
       role: user.role,
+      total: sql<number>`count(*) over ()`.mapWith(Number),
     })
     .from(auditLogs)
     .leftJoin(user, eq(user.id, auditLogs.actorId))
-    .where(eq(auditLogs.companyId, companyId))
+    .where(
+      and(
+        eq(auditLogs.companyId, companyId),
+        record ? eq(auditLogs.entityType, record) : undefined,
+        q ? or(ilike(auditLogs.action, containsPattern(q)), ilike(user.name, containsPattern(q))) : undefined,
+      ),
+    )
     .orderBy(desc(auditLogs.id))
-    .limit(limit);
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  if (!rows.length && page > 1) return listAuditLog(companyId, { ...filters, page: 1 });
+  return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }

@@ -25,6 +25,11 @@
   --color-mark: var(--brand, #ffc717);
   --color-mark-ink: var(--brand-ink, #18191b);
 
+  /* Materials in the illustrations: cardboard and painted steel. */
+  --color-kraft: #dfc096;
+  --color-kraft-dark: #b98d57;
+  --color-steel: #b4bec7;
+
   --color-ok: #146c43;
   --color-ok-soft: #e3f3ea;
   --color-warn: #8f4700;
@@ -44,8 +49,18 @@
   letter-spacing: 0.01em;
 }
 
+/* A rolling shutter: slats with a dark seam. */
+@utility shutter {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 21px,
+    var(--shutter-seam, var(--color-ink)) 21px 24px
+  );
+}
+
 html {
   color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {

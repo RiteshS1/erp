@@ -4,10 +4,13 @@ import { StatusBadge } from "@/components/ui/badge";
 import { ButtonLink, linkClass } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
 import { FilterTabs } from "@/components/ui/filter-tabs";
+import { Pagination } from "@/components/ui/pagination";
+import { FilterBar } from "@/components/ui/search-form";
 import { EmptyRow, Table, Td, Th, Tr } from "@/components/ui/table";
 import { Term } from "@/components/ui/term";
 import { formatDate, humanize } from "@/lib/format";
 import { formatINR } from "@/lib/money";
+import { parsePaging, textParam } from "@/lib/paging";
 import { can } from "@/lib/rbac";
 import { countPurchaseOrdersByStatus, listPurchaseOrders } from "@/modules/purchasing/queries";
 import { requirePagePermission } from "@/server/session";
@@ -20,8 +23,9 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
   const user = await requirePagePermission("purchasing:view");
   const sp = await searchParams;
   const status = STATUSES.find((s) => s === sp.status);
-  const [rows, counts] = await Promise.all([
-    listPurchaseOrders(user.companyId, status),
+  const q = textParam(sp.q);
+  const [{ rows, total, page, pageSize }, counts] = await Promise.all([
+    listPurchaseOrders(user.companyId, { status, q, ...parsePaging(sp) }),
     countPurchaseOrdersByStatus(user.companyId),
   ]);
   return (
@@ -40,14 +44,21 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
           basePath="/purchasing/orders"
           param="status"
           current={status}
+          keep={{ q, size: textParam(sp.size) }}
           options={[
             { label: "All" },
             ...STATUSES.map((s) => ({
               value: s,
               label: humanize(s[0].toUpperCase() + s.slice(1)),
-              count: counts.get(s) ?? 0,
+              count: q ? undefined : (counts.get(s) ?? 0),
             })),
           ]}
+        />
+        <FilterBar
+          action="/purchasing/orders"
+          q={q}
+          placeholder="Search by order number or supplier"
+          keep={{ status, size: textParam(sp.size) }}
         />
         <Table>
           <thead>
@@ -65,9 +76,11 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
           <tbody>
             {rows.length === 0 && (
               <EmptyRow colSpan={6}>
-                {status
-                  ? `No purchase orders are ${humanize(status)}.`
-                  : "No purchase orders yet. Raise one when stock runs low."}
+                {q
+                  ? "No purchase orders match. Search for part of the number or supplier."
+                  : status
+                    ? `No purchase orders are ${humanize(status)}.`
+                    : "No purchase orders yet. Raise one when stock runs low."}
               </EmptyRow>
             )}
             {rows.map((po) => (
@@ -88,6 +101,13 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
             ))}
           </tbody>
         </Table>
+        <Pagination
+          basePath="/purchasing/orders"
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          params={{ status, q }}
+        />
       </Card>
     </>
   );

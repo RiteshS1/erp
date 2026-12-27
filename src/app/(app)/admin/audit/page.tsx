@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { linkClass } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/card";
+import { Pagination } from "@/components/ui/pagination";
+import { FilterBar } from "@/components/ui/search-form";
 import { EmptyRow, Sub, Table, Td, Th, Tr } from "@/components/ui/table";
 import { formatDateTime, humanize } from "@/lib/format";
+import { parsePaging, textParam } from "@/lib/paging";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { listAuditLog } from "@/modules/master/queries";
 import { requirePagePermission } from "@/server/session";
@@ -16,13 +19,36 @@ const LINK: Record<string, string> = {
   purchase_order: "/purchasing/orders/",
 };
 
-export default async function AuditPage() {
+const RECORDS = ["sales_order", "purchase_order", "stock_transfer", "product", "company"];
+
+export default async function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
   const user = await requirePagePermission("audit:view");
-  const rows = await listAuditLog(user.companyId);
+  const sp = await searchParams;
+  const q = textParam(sp.q);
+  const record = RECORDS.find((r) => r === sp.record);
+  const { rows, total, page, pageSize } = await listAuditLog(user.companyId, {
+    q,
+    record,
+    ...parsePaging(sp),
+  });
   return (
     <>
-      <PageHeader title="Audit log" description="The latest 200 entries" guide="audit" />
+      <PageHeader title="Audit log" guide="audit" />
       <Card>
+        <FilterBar
+          action="/admin/audit"
+          q={q}
+          placeholder="Search by person or action"
+          keep={{ size: textParam(sp.size) }}
+          selects={[
+            {
+              name: "record",
+              label: "Record",
+              value: record,
+              options: RECORDS.map((r) => ({ value: r, label: humanize(r) })),
+            },
+          ]}
+        />
         <Table>
           <thead>
             <tr>
@@ -34,7 +60,9 @@ export default async function AuditPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <EmptyRow colSpan={5}>No activity yet.</EmptyRow>}
+            {rows.length === 0 && (
+              <EmptyRow colSpan={5}>No activity matches. Clear a filter to see more.</EmptyRow>
+            )}
             {rows.map((r) => (
               <Tr key={r.id}>
                 <Td className="whitespace-nowrap">{formatDateTime(r.at)}</Td>
@@ -59,6 +87,13 @@ export default async function AuditPage() {
             ))}
           </tbody>
         </Table>
+        <Pagination
+          basePath="/admin/audit"
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          params={{ q, record }}
+        />
       </Card>
     </>
   );

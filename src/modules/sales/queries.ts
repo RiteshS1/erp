@@ -14,6 +14,7 @@ import {
   warehouses,
 } from "@/db/schema";
 import { containsPattern } from "@/lib/like";
+import type { Paging } from "@/lib/paging";
 import type { SalesOrderStatus } from "./state";
 
 /** Read models for the sales screens. Writes live in service.ts. */
@@ -23,11 +24,9 @@ export async function listSalesOrders(
     status?: SalesOrderStatus;
     channel?: string;
     q?: string;
-    page?: number;
-  },
+  } & Paging,
 ) {
-  const pageSize = 25;
-  const page = Math.max(1, filters.page ?? 1);
+  const { page, pageSize } = filters;
   const where: SQL[] = [eq(salesOrders.companyId, companyId)];
   if (filters.status) where.push(eq(salesOrders.status, filters.status));
   if (filters.channel) where.push(eq(salesChannels.code, filters.channel));
@@ -56,10 +55,12 @@ export async function listSalesOrders(
     .innerJoin(warehouses, eq(warehouses.id, salesOrders.warehouseId))
     .leftJoin(customers, eq(customers.id, salesOrders.customerId))
     .where(and(...where))
-    .orderBy(desc(salesOrders.createdAt))
+    .orderBy(desc(salesOrders.createdAt), desc(salesOrders.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
+  /* A page past the end, for example after a filter changed, shows the first one. */
+  if (!rows.length && page > 1) return listSalesOrders(companyId, { ...filters, page: 1 });
   return { rows, total: rows[0]?.total ?? 0, page, pageSize };
 }
 
