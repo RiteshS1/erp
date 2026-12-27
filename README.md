@@ -6,21 +6,23 @@ in business software.
 
 It works as a template. A setup form asks for an industry, a company name, a brand colour and a role, then
 creates a separate company with its own products, stock, customers and order history. You can switch between
-the seven roles to see how the same business looks from each desk.
+the seven roles to see how the same business looks from each desk. The landing page explains what an ERP does
+with an illustrated warehouse in which you can move one order through every department.
 
 [![CI](https://github.com/RiteshS1/erp/actions/workflows/ci.yml/badge.svg)](https://github.com/RiteshS1/erp/actions/workflows/ci.yml)
 
 ## Features
 
-| Module              | Highlights                                                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Company setup**   | Five industry templates, white labelling (name, colour, vocabulary), an approval limit per company, data isolated per company |
-| **Roles**           | Seven roles with separation of duties, a short brief for each role, and a role switcher in demo companies                     |
-| **Sales**           | One order queue for six channels, stock reserved by earliest expiry, GST (CGST and SGST, or IGST), price ceiling check        |
-| **Marketplace API** | `POST /api/channels/:code/orders` with API keys, validation and idempotent retries                                            |
-| **Inventory**       | Append-only stock ledger, batch or lot tracking, reservations, transfers with an in-transit state, adjustments with reasons   |
-| **Purchasing**      | Approval above the limit by a second person, reorder suggestions in whole cases, partial deliveries, over-receipt blocked     |
-| **Platform**        | Audit log, gap-free document numbers, dashboard figures computed in SQL                                                       |
+| Module              | Highlights                                                                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Company setup**   | Five industry templates, white labelling (name, colour, vocabulary), an approval limit per company, data isolated per company                       |
+| **Roles**           | Seven roles with separation of duties, a short brief for each role, and a role switcher in demo companies                                           |
+| **Sales**           | One order queue for six channels, stock reserved by earliest expiry, GST (CGST and SGST, or IGST), price ceiling check                              |
+| **Marketplace API** | `POST /api/channels/:code/orders` with API keys, validation and idempotent retries                                                                  |
+| **Inventory**       | Stock ledger that the database keeps append-only, batch or lot tracking, reservations, transfers with an in-transit state, adjustments with reasons |
+| **Purchasing**      | Approval above the limit by a second person, reorder suggestions in whole cases, partial deliveries, over-receipt blocked                           |
+| **Lists**           | Search as you type, filters and pages kept in the URL, `/` to search a list, `⌘K` to find anything                                                  |
+| **Platform**        | Append-only audit log, gap-free document numbers, dashboard figures computed in SQL                                                                 |
 
 Accounting, payroll and manufacturing are out of scope. Prices are in rupees and tax follows Indian GST.
 
@@ -77,7 +79,7 @@ curl -X POST http://localhost:3000/api/channels/AMZ/orders \
 ```
 src/
   app/                  routes (UI pages, server actions wiring, API routes)
-  components/           design system (ui/) and app shell
+  components/           design system (ui/), illustrations (art/), public pages (marketing/) and app shell
   modules/<domain>/     business logic: service.ts (rules), queries.ts (reads), actions.ts (server actions)
   db/schema/            Drizzle tables (the data model)
   lib/                  env, auth, rbac, money, errors
