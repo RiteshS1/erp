@@ -25,17 +25,21 @@ async function createCompany(
 const brand = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim());
 
-test("the landing page is public and follows one order across teams", async ({ page }) => {
+test("the landing page is public and follows one order through the building", async ({ page }) => {
   await page.goto("/");
-  const demo = page.getByRole("region", { name: "Follow one order" });
+  const demo = page.getByRole("region", { name: "Follow one order through the building" });
   await expect(async () => {
     await demo.getByRole("button", { name: "Sales: confirm the order" }).click({ timeout: 500 });
-    await expect(demo.getByText("96 promised to customers")).toBeVisible({ timeout: 500 });
+    await expect(demo.getByText("768 to sell")).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await demo.getByRole("button", { name: "Warehouse: pack it" }).click();
   await demo.getByRole("button", { name: "Warehouse: ship it" }).click();
-  await expect(demo.getByText("₹3,936.00 sold")).toBeVisible();
-  await page.getByRole("link", { name: "Set up your company" }).first().click();
+  await expect(demo.getByText("₹14,592 sold today")).toBeVisible();
+  await demo.getByRole("button", { name: "Purchasing: order more" }).click();
+  await demo.getByRole("button", { name: "Finance: approve the purchase" }).click();
+  await demo.getByRole("button", { name: "Warehouse: count it in" }).click();
+  await expect(demo.getByText("1,632 on the shelf")).toBeVisible();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Set up your company" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Set up your company");
 });
 
