@@ -43,6 +43,15 @@ test("the landing page is public and follows one order through the building", as
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Set up your company");
 });
 
+test("the doors in the footer open an industry template", async ({ page }) => {
+  const doors = page.getByRole("contentinfo");
+  await page.goto("/");
+  await doors.getByRole("link", { name: "Pharmacy" }).click();
+  await expect(page.getByRole("radio", { name: /^Pharmacy/ })).toBeChecked();
+  await doors.getByRole("link", { name: "Fashion" }).click();
+  await expect(page.getByRole("radio", { name: /^Fashion/ })).toBeChecked();
+});
+
 test("landing and setup fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   for (const path of ["/", "/setup", "/login"]) {

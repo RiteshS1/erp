@@ -49,12 +49,12 @@
   letter-spacing: 0.01em;
 }
 
-/* A rolling shutter: slats with a dark seam. */
+/* A rolling shutter: slats with a soft seam. */
 @utility shutter {
   background-image: repeating-linear-gradient(
     to bottom,
-    transparent 0 21px,
-    var(--shutter-seam, var(--color-ink)) 21px 24px
+    transparent 0 14px,
+    var(--color-line-strong) 14px 16px
   );
 }
 
