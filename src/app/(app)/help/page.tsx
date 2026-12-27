@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { linkClass } from "@/components/ui/button";
+import { JourneyArt } from "@/components/art/spot-art";
+import { RoleArt } from "@/components/art/role-art";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
@@ -12,13 +14,21 @@ import { requirePagePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "How it works" };
 
-const FLOWS: { title: string; intro: string; href: string; link: string; flow: Flow }[] = [
+const FLOWS: {
+  title: string;
+  intro: string;
+  href: string;
+  link: string;
+  flow: Flow;
+  art: "buy" | "move" | "sell";
+}[] = [
   {
     title: "Buying from a supplier",
     intro: "Goods come in. Stock rises only when the warehouse has counted them.",
     href: "/purchasing/orders",
     link: "Purchase orders",
     flow: PURCHASE_FLOW,
+    art: "buy",
   },
   {
     title: "Moving between warehouses",
@@ -26,6 +36,7 @@ const FLOWS: { title: string; intro: string; href: string; link: string; flow: F
     href: "/inventory/transfers",
     link: "Transfers",
     flow: TRANSFER_FLOW,
+    art: "move",
   },
   {
     title: "Selling to a customer",
@@ -33,6 +44,7 @@ const FLOWS: { title: string; intro: string; href: string; link: string; flow: F
     href: "/sales/orders",
     link: "Sales orders",
     flow: SALES_FLOW,
+    art: "sell",
   },
 ];
 
@@ -53,6 +65,7 @@ export default async function HelpPage() {
           <Card key={f.title}>
             <CardHeader title={f.title} />
             <div className="p-4">
+              <JourneyArt kind={f.art} className="mx-auto mb-5 h-36" />
               <p className="leading-5">{f.intro}</p>
               <ol className="mt-5 flex flex-col">
                 {f.flow.stages.map((s, i) => (
@@ -101,6 +114,7 @@ export default async function HelpPage() {
                   title={ROLE_STORIES[r].summary}
                   className={cn(r === user.role && "bg-sunken text-ink")}
                 >
+                  <RoleArt role={r} className="mb-1.5 h-9" />
                   {ROLE_LABEL[r]}
                 </Th>
               ))}
@@ -121,7 +135,9 @@ export default async function HelpPage() {
         </Table>
       </Card>
 
-      <h2 className="mt-12 text-xl font-semibold font-stretch-semi-expanded">Terms</h2>
+      <h2 id="terms" className="mt-12 scroll-mt-20 text-xl font-semibold font-stretch-semi-expanded">
+        Terms
+      </h2>
       <p className="text-muted mt-1">
         Dotted words anywhere in the app show the same explanation when you point at them.
       </p>

@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { EmptyCarton } from "@/components/art/spot-art";
 import { cn } from "./cn";
 
 export function Table({ children }: { children: ReactNode }) {
@@ -75,6 +76,7 @@ export function EmptyRow({ colSpan, children }: { colSpan: number; children: Rea
   return (
     <tr>
       <td colSpan={colSpan} className="text-muted px-4 py-12 text-center">
+        <EmptyCarton className="mx-auto mb-4 h-20" />
         {children}
       </td>
     </tr>
