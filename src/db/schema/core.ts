@@ -32,6 +32,13 @@ export const documentSequences = pgTable(
   (t) => [primaryKey({ columns: [t.companyId, t.docType, t.year] })],
 );
 
+/** Counters for rate-limited public actions; see src/lib/rate-limit.ts. */
+export const requestLimits = pgTable("request_limits", {
+  key: text().primaryKey(),
+  count: integer().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
 /** Append-only audit trail of state-changing actions: actor, action, entity and time. */
 export const auditLogs = pgTable(
   "audit_logs",

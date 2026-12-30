@@ -11,6 +11,7 @@ import { SAMPLE_COMPANY } from "@/db/seed-data";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { DomainError, ForbiddenError, toActionResult, type ActionResult } from "@/lib/errors";
+import { clientAddress, CREATE_COMPANY_LIMIT, withinLimit } from "@/lib/rate-limit";
 import { ROLES, type Role } from "@/lib/rbac";
 import { getCurrentUser, requireActionPermission } from "@/server/session";
 import { demoPassword } from "./credentials";
@@ -48,6 +49,8 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
 export async function createCompanyAction(input: CreateCompanyInput): Promise<ActionResult> {
   const result = await toActionResult(async () => {
     const { role, ...data } = parse(createCompanySchema, input);
+    if (!(await withinLimit(CREATE_COMPANY_LIMIT, clientAddress(await headers()))))
+      throw new DomainError("LIMIT", "You have created several companies. Please try again in an hour.");
     const company = await db.transaction((tx) => createDemoCompany(tx, data));
     await enterDemoCompany(company, role);
     (await cookies()).set(WORKSPACE_COOKIE, company.slug, {
