@@ -11,6 +11,9 @@ with an illustrated warehouse in which you can move one order through every depa
 
 [![CI](https://github.com/RiteshS1/erp/actions/workflows/ci.yml/badge.svg)](https://github.com/RiteshS1/erp/actions/workflows/ci.yml)
 
+**Live demo: [erp-pi-topaz.vercel.app](https://erp-pi-topaz.vercel.app)**. All data in it is fictional, and anyone can change
+it, so do not enter anything real.
+
 ## Features
 
 | Module              | Highlights                                                                                                                                          |
@@ -63,6 +66,19 @@ curl -X POST http://localhost:3000/api/channels/AMZ/orders \
 # run it twice: 201 Created, then 200 with the same order (idempotent)
 ```
 
+## Deployment
+
+The live demo runs on Vercel with a Neon database. Pull requests are tested by GitHub Actions; a merge to `main`
+is built and deployed by Vercel.
+
+- `vercel.json` sets the region, next to the database, and the build command: `next build`, then `pnpm release`.
+- `pnpm release` applies pending migrations and installs the sample company if it is missing. It runs only for
+  production deployments and never changes existing data.
+- To host your own copy, import the repository in Vercel, add a Neon database (PostgreSQL 18, Singapore) from
+  the Storage tab, and set `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`. For another region,
+  change `regions` in `vercel.json`.
+- `pnpm db:seed` erases the database it runs against and refuses any that is not local.
+
 ## Scripts
 
 | Command                                         | Does                                   |
@@ -86,5 +102,5 @@ src/
 tests/integration/      Vitest + Postgres
 e2e/                    Playwright
 drizzle/                generated SQL migrations (reviewed in PRs)
-.github/workflows/      CI and CD
+.github/workflows/      CI
 ```
