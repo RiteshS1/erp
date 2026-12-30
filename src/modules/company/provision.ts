@@ -2,10 +2,13 @@ import { hashPassword } from "better-auth/crypto";
 import type { Tx } from "@/db";
 import {
   account,
+  batches,
   companies,
   customers,
   products,
   salesChannels,
+  stockLevels,
+  stockMovements,
   suppliers,
   user,
   warehouses,
@@ -16,7 +19,7 @@ import { INDUSTRIES, type Industry } from "@/lib/industries";
 import { ROLES, type Role } from "@/lib/rbac";
 import { audit } from "@/modules/core/audit";
 import type { UserActor } from "@/modules/core/actor";
-import { createTransfer, dispatchTransfer, getOrCreateBatch, moveStock } from "@/modules/inventory/service";
+import { createTransfer, dispatchTransfer } from "@/modules/inventory/service";
 import { hashApiKey } from "@/modules/sales/ingest";
 import { demoApiKey, demoPassword } from "./credentials";
 import { generateHistory } from "./history";
@@ -104,22 +107,31 @@ export async function provisionCompany(tx: Tx, input: ProvisionInput) {
 
   /*
    * Opening stock: two batches per product at the central warehouse, smaller quantities
-   * elsewhere, and every fourth product below its reorder point in Bengaluru.
+   * elsewhere, and every fourth product below its reorder point in Bengaluru. Written in
+   * bulk; each balance has the ledger entry that explains it.
    */
+  const batchRows: (typeof batches.$inferInsert)[] = [];
+  const opening: { productId: string; warehouseId: string; batchId: string; qty: number }[] = [];
   for (const [i, p] of productRows.entries()) {
     const life = p.shelfLifeDays ?? 3650;
-    const older = await getOrCreateBatch(tx, {
-      productId: p.id,
-      batchNo: `B${2600 + i}A`,
-      mfgDate: isoDate(-Math.floor(life * 0.6)),
-      expiryDate: p.shelfLifeDays ? isoDate(Math.floor(life * 0.4)) : null,
-    });
-    const newer = await getOrCreateBatch(tx, {
-      productId: p.id,
-      batchNo: `B${2600 + i}B`,
-      mfgDate: isoDate(-10),
-      expiryDate: p.shelfLifeDays ? isoDate(life - 10) : null,
-    });
+    const older = crypto.randomUUID();
+    const newer = crypto.randomUUID();
+    batchRows.push(
+      {
+        id: older,
+        productId: p.id,
+        batchNo: `B${2600 + i}A`,
+        mfgDate: isoDate(-Math.floor(life * 0.6)),
+        expiryDate: p.shelfLifeDays ? isoDate(Math.floor(life * 0.4)) : null,
+      },
+      {
+        id: newer,
+        productId: p.id,
+        batchNo: `B${2600 + i}B`,
+        mfgDate: isoDate(-10),
+        expiryDate: p.shelfLifeDays ? isoDate(life - 10) : null,
+      },
+    );
     const base = Math.max(p.reorderPoint, pack.minimumStock, p.unitsPerCase * CASES_OF_COVER);
     const plan: [warehouse: string, batchId: string, qty: number][] = [
       ["BHW-DC", older, base],
@@ -129,19 +141,20 @@ export async function provisionCompany(tx: Tx, input: ProvisionInput) {
       ["MUM-DS1", newer, 60 + i * 5],
       ["PUN-ST1", newer, 40 + i * 3],
     ];
-    for (const [code, batchId, qty] of plan) {
-      await moveStock(tx, {
-        productId: p.id,
-        warehouseId: warehouseId[code],
-        batchId,
-        qty,
-        type: "receipt",
-        refType: "opening_balance",
-        reason: "Opening balance",
-        actor: actors.admin,
-      });
-    }
+    for (const [code, batchId, qty] of plan)
+      if (qty > 0) opening.push({ productId: p.id, warehouseId: warehouseId[code], batchId, qty });
   }
+  await tx.insert(batches).values(batchRows);
+  await tx.insert(stockLevels).values(opening.map(({ qty, ...at }) => ({ ...at, onHand: qty })));
+  await tx.insert(stockMovements).values(
+    opening.map((row) => ({
+      ...row,
+      type: "receipt" as const,
+      refType: "opening_balance",
+      reason: "Opening balance",
+      createdBy: actors.admin.id,
+    })),
+  );
   await audit(tx, actors.admin, {
     action: "company.create",
     entityType: "company",

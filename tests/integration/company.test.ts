@@ -20,7 +20,13 @@ import type { UserActor } from "@/modules/core/actor";
 import { adjustStock, createTransfer, dispatchTransfer } from "@/modules/inventory/service";
 import { approvePurchaseOrder, createPurchaseOrder, submitPurchaseOrder } from "@/modules/purchasing/service";
 import { authenticateChannel, ingestChannelOrder } from "@/modules/sales/ingest";
-import { cancelSalesOrder, confirmSalesOrder, createSalesOrder } from "@/modules/sales/service";
+import {
+  cancelSalesOrder,
+  confirmSalesOrder,
+  createSalesOrder,
+  packSalesOrder,
+  shipSalesOrder,
+} from "@/modules/sales/service";
 import { getActor } from "./helpers";
 
 const today = new Date().toISOString().slice(0, 10);
@@ -87,6 +93,52 @@ describe("industry templates", () => {
       and(eq(products.companyId, company.id), sql`shelf_life_days is not null`),
     );
     expect(perishable > 0).toBe(INDUSTRIES[industry].tracksExpiry);
+  });
+
+  it("generates history whose balances, reservations and totals agree with the records", async () => {
+    const wrongBalances = await db.execute(sql`
+      select sl.id from stock_levels sl
+      left join stock_movements m on m.product_id = sl.product_id and m.warehouse_id = sl.warehouse_id
+        and m.batch_id is not distinct from sl.batch_id
+      group by sl.id having sl.on_hand <> coalesce(sum(m.qty), 0)`);
+    expect(wrongBalances).toHaveLength(0);
+    const wrongReservations = await db.execute(sql`
+      select sl.id from stock_levels sl
+      left join (
+        select l.product_id, a.warehouse_id, a.batch_id, sum(a.qty) as qty
+        from sales_order_allocations a
+        join sales_order_lines l on l.id = a.order_line_id
+        join sales_orders o on o.id = l.order_id and o.status in ('confirmed', 'packed')
+        group by 1, 2, 3
+      ) r on r.product_id = sl.product_id and r.warehouse_id = sl.warehouse_id
+        and r.batch_id is not distinct from sl.batch_id
+      where sl.reserved <> coalesce(r.qty, 0)`);
+    expect(wrongReservations).toHaveLength(0);
+    const wrongTotals = await db.execute(sql`
+      select o.id from sales_orders o join sales_order_lines l on l.order_id = o.id
+      group by o.id having o.grand_total <> sum(l.line_total) or o.subtotal + o.tax_total <> o.grand_total`);
+    expect(wrongTotals).toHaveLength(0);
+    const future = await db.execute(sql`
+      select 1 from sales_orders where created_at > now() + interval '1 minute'`);
+    expect(future).toHaveLength(0);
+  });
+
+  it("continues the numbering and the lifecycle of generated orders", async () => {
+    const orders = eq(salesOrders.companyId, other.companyId);
+    const before = await db.$count(salesOrders, orders);
+    const { product, pos } = await firstOf(other);
+    const order = await db.transaction((tx) =>
+      createSalesOrder(tx, { channelId: pos.id, lines: [{ productId: product.id, qty: 1 }], actor: other }),
+    );
+    expect(Number(order.number.slice(-6))).toBe(before + 1);
+    const [packed] = await db
+      .select()
+      .from(salesOrders)
+      .where(and(orders, eq(salesOrders.status, "confirmed")));
+    await db.transaction(async (tx) => {
+      await packSalesOrder(tx, packed.id, other);
+      await shipSalesOrder(tx, packed.id, other);
+    });
   });
 
   it("numbers documents separately for each company", async () => {

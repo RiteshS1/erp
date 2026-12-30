@@ -10,6 +10,9 @@ export const DOC_PREFIX = {
 
 export type DocType = keyof typeof DOC_PREFIX;
 
+export const formatDocumentNumber = (docType: DocType, year: number, value: number) =>
+  `${DOC_PREFIX[docType]}-${year}-${String(value).padStart(6, "0")}`;
+
 /**
  * Return the next gap-free document number, e.g. "SO-2026-000042".
  *
@@ -31,6 +34,5 @@ export async function nextDocumentNumber(
     do update set next_value = document_sequences.next_value + 1
     returning next_value - 1 as value
   `);
-  const value = Number(rows[0].value);
-  return `${DOC_PREFIX[docType]}-${year}-${String(value).padStart(6, "0")}`;
+  return formatDocumentNumber(docType, year, Number(rows[0].value));
 }
