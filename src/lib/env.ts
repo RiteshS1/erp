@@ -8,7 +8,16 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
-const parsed = schema.safeParse(process.env);
+/** On Vercel the public address is known, so it need not be configured. */
+const host =
+  process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+    : process.env.VERCEL_URL;
+
+const parsed = schema.safeParse({
+  ...process.env,
+  BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || (host ? `https://${host}` : undefined),
+});
 
 if (!parsed.success) {
   console.error("❌ Invalid environment variables:", z.treeifyError(parsed.error));

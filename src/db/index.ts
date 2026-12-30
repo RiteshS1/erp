@@ -16,6 +16,9 @@ const client =
   globalForDb.pg ??
   postgres(env.DATABASE_URL, {
     max: env.NODE_ENV === "production" ? 10 : 5,
+    /* A hosted database may suspend when idle, so unused connections are not kept. */
+    idle_timeout: 20,
+    connect_timeout: 15,
   });
 
 if (env.NODE_ENV !== "production") globalForDb.pg = client;
