@@ -1,12 +1,14 @@
-/** Resets a non-production database and loads the sample company. */
+/** Erases a local database and loads the sample company. Hosted databases are refused. */
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { env } from "@/lib/env";
 import { provisionCompany } from "@/modules/company/provision";
-import { SAMPLE_COMPANY } from "./seed-data";
+import { SAMPLE_COMPANY, SAMPLE_HISTORY_DAYS } from "./seed-data";
 
 export async function seed(opts: { history?: boolean } = {}) {
-  if (process.env.NODE_ENV === "production" || /prod/i.test(process.env.DATABASE_URL ?? "")) {
-    throw new Error("Refusing to seed what looks like a production database");
+  const { hostname } = new URL(env.DATABASE_URL);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+    throw new Error(`Refusing to erase the database on ${hostname}: seeding is for local databases only`);
   }
 
   const tables = await db.execute<{ tablename: string }>(
@@ -22,7 +24,7 @@ export async function seed(opts: { history?: boolean } = {}) {
     provisionCompany(tx, {
       ...SAMPLE_COMPANY,
       industry: "consumer_goods",
-      historyDays: opts.history === false ? 0 : 45,
+      historyDays: opts.history === false ? 0 : SAMPLE_HISTORY_DAYS,
     }),
   );
 }

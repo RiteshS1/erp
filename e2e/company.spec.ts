@@ -107,7 +107,7 @@ test("companies cannot open each other's records", async ({ page }) => {
   await signOut(page);
   await createCompany(page, { industry: "Electronics", name: "Volt Depot", role: "Admin" });
   await page.goto(orderUrl);
-  await expect(page.getByText(/not found|could not be found/i).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
   await page.goto("/master/products");
   await expect(page.getByText("SNK-CHIP-50")).toHaveCount(0);
 });

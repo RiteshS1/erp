@@ -21,6 +21,46 @@ test.describe("authentication & access control", () => {
     await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password." })).toBeVisible();
   });
 
+  test("repeated wrong passwords are blocked, for that account only", async ({ page }) => {
+    await page.goto("/login");
+    const attempt = async () => {
+      await page.getByLabel("Work email").fill("nobody@aurora.test");
+      await page.getByLabel("Password").fill("not-the-password");
+      const done = page.waitForResponse((r) => r.request().method() === "POST");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await done;
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    };
+    for (let i = 0; i < 8; i++) await attempt();
+    await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password." })).toBeVisible();
+    await attempt();
+    await expect(page.getByRole("alert").filter({ hasText: "Too many attempts." })).toBeVisible();
+    await loginAs(page, "viewer@aurora.test");
+  });
+
+  test("responses carry security headers and robots.txt is public", async ({ request }) => {
+    const headers = (await request.get("/")).headers();
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(headers["x-powered-by"]).toBeUndefined();
+    expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
+  });
+
+  test("unknown pages and malformed links show a way back", async ({ page }) => {
+    await loginAs(page, "admin@aurora.test");
+    for (const path of [
+      "/no-such-page",
+      "/sales/orders/not-an-id",
+      "/purchasing/orders/not-an-id",
+      "/inventory/transfers/not-an-id",
+      "/sales/orders/00000000-0000-4000-8000-000000000000",
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
+    }
+  });
+
   test("admin signs in and sees the dashboard", async ({ page }) => {
     await loginAs(page, "admin@aurora.test");
     await expect(page.getByTestId("current-user")).toHaveText("Asha Admin");

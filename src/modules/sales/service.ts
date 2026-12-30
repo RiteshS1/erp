@@ -39,7 +39,7 @@ export type CreateSalesOrderInput = {
 };
 
 /** Minimum remaining shelf life, in days, accepted per channel type. */
-const MIN_DAYS_TO_EXPIRY = { b2b: 30, marketplace: 15, d2c: 7, pos: 0 } as const;
+export const MIN_DAYS_TO_EXPIRY = { b2b: 30, marketplace: 15, d2c: 7, pos: 0 } as const;
 
 export async function createSalesOrder(tx: Tx, input: CreateSalesOrderInput) {
   if (input.lines.length === 0) throw new DomainError("NO_LINES", "Add at least one product");
